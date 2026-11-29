@@ -910,6 +910,11 @@ Which command to use depends on the container image Step 3 printed:
   routed topology and places no RGW daemon at all, while `ceph -s` stays `HEALTH_OK`.
   The daemons then listen on all addresses of the host; see the note below.
 
+The addresses come from Ansible in the `osism-ansible` container, which renders
+`radosgw_address` the way ceph-ansible sees it. `osism get hostvars` is not enough here:
+it prints a variable as the inventory defines it, so a templated address such as
+`192.168.16.{{ node_id }}` stays a template.
+
 Before running `ceph orch apply`, check the printed `RGW_NETWORKS`: one address per RGW
 node, each different, then the public network. A node missing from it has no
 `radosgw_address` in the inventory. If SSL is used, add `--ssl` to the command:
@@ -921,7 +926,10 @@ RGW_SERVICE_ID="${RGW_REALM}.${RGW_ZONE}"
 RGW_PLACEMENT=$(osism get hosts -l ceph-rgw | awk 'NR>3 && /\|/ {print $2}' | paste -sd,)
 RGW_PORT=$(python3 -c "import yaml; print(yaml.safe_load(open('/opt/configuration/environments/ceph/configuration.yml')).get('radosgw_frontend_port', 8081))")
 RGW_NETWORKS=$(for node in ${RGW_PLACEMENT//,/ }; do
-    osism get hostvars ${node} radosgw_address | awk -F'|' 'NR==4 {gsub(/[ \047]/, "", $4); print $4 ($4 ~ /:/ ? "/128" : "/32")}'
+    docker exec osism-ansible ansible ${node} -i /ansible/inventory/hosts.yml -o \
+        -m ansible.builtin.debug -a 'msg={{ radosgw_address }}' 2>/dev/null \
+        | sed -n 's/.* | SUCCESS => .*"msg": "\([^"]*\)".*/\1/p' \
+        | awk '{print $1 ($1 ~ /:/ ? "/128" : "/32")}'
 done | paste -sd,),$(ceph config get mon public_network)
 echo ${RGW_NETWORKS}
 
