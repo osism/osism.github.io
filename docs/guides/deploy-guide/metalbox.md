@@ -109,9 +109,11 @@ pod.
 5. Download the Ironic images:
    * [osism-ipa.initramfs](https://nbg1.your-objectstorage.com/osism/openstack-ironic-images/osism-ipa.initramfs)
    * [osism-ipa.kernel](https://nbg1.your-objectstorage.com/osism/openstack-ironic-images/osism-ipa.kernel)
+   * [osism-ipa.CHECKSUM](https://nbg1.your-objectstorage.com/osism/openstack-ironic-images/osism-ipa.CHECKSUM)
    * [osism-node.qcow2](https://nbg1.your-objectstorage.com/osism/openstack-ironic-images/osism-node.qcow2)
    * [osism-node.qcow2.CHECKSUM](https://nbg1.your-objectstorage.com/osism/openstack-ironic-images/osism-node.qcow2.CHECKSUM)
    * [osism-esp.raw](https://nbg1.your-objectstorage.com/osism/openstack-ironic-images/osism-esp.raw)
+   * [osism-esp.raw.CHECKSUM](https://nbg1.your-objectstorage.com/osism/openstack-ironic-images/osism-esp.raw.CHECKSUM)
 
 :::tip
 
