@@ -51,8 +51,9 @@ sidebar_position: 30
    upgrade below fails part-way through with
    `AnsibleUndefinedVariable: 'valkey_master_password' is undefined`.
 
-   Generate a password with `pwgen 32`, add `valkey_master_password` to
-   `environments/kolla/secrets.yml` in the configuration repository, commit it,
+   Add `valkey_master_password` to `environments/kolla/secrets.yml` in the
+   configuration repository, set to the same value as `redis_master_password`.
+   Copy the value, do not reference the variable. Commit the change
    and sync the configuration on the manager node with `osism apply
    configuration`. Then run the Valkey upgrade below.
 
