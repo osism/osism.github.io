@@ -36,6 +36,37 @@ Available parameters for the OpenStack Environment (`environments/openstack/conf
 | network_external_provider_physical_network | physnet1           |
 | network_external_state                     | present            |
 
+## Run OpenStack CLI commands
+
+`osism openstack` runs the OpenStack CLI on the manager with the credentials from the configuration
+repository: the cloud profile from `environments/openstack/clouds.yml` and the password from the
+matching `os_password_<cloud>` secret (see above). Arguments are passed to the OpenStack CLI
+unchanged, with the exceptions below.
+
+```bash
+osism openstack server list
+osism openstack --os-region-name RegionOne compute service list
+```
+
+The cloud profile defaults to `admin`. Select another one with `--cloud`, not `--os-cloud`:
+
+```bash
+osism openstack --cloud admin-system project list
+```
+
+The osism CLI handles some options itself, wherever they appear on the command line: `--debug`,
+`-h`/`--help`, `-v`, `-q`, `--version` and `--log-file`. From OSISM 11.1.0 on, start the arguments
+with `--` to pass these options to the OpenStack CLI. Earlier releases cannot pass them at all.
+
+```bash
+osism openstack -- --debug server list
+osism openstack -- server list --help
+```
+
+Only a leading `--` is removed. A `--` later on the command line reaches the OpenStack CLI, where it
+ends option parsing as usual, e.g. `osism openstack server show -- -name-with-leading-dash`. Put
+`--cloud` before the leading `--`.
+
 ## Reboot a compute node
 
 1. Live migrate all instances running on the compute node
