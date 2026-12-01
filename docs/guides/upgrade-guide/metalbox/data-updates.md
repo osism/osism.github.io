@@ -56,15 +56,36 @@ netbox-manager run --limit 300-node10
 1. Download the Ironic images:
    * [osism-ipa.initramfs](https://nbg1.your-objectstorage.com/osism/openstack-ironic-images/osism-ipa.initramfs)
    * [osism-ipa.kernel](https://nbg1.your-objectstorage.com/osism/openstack-ironic-images/osism-ipa.kernel)
+   * [osism-ipa.CHECKSUM](https://nbg1.your-objectstorage.com/osism/openstack-ironic-images/osism-ipa.CHECKSUM)
    * [osism-node.qcow2](https://nbg1.your-objectstorage.com/osism/openstack-ironic-images/osism-node.qcow2)
    * [osism-node.qcow2.CHECKSUM](https://nbg1.your-objectstorage.com/osism/openstack-ironic-images/osism-node.qcow2.CHECKSUM)
    * [osism-esp.raw](https://nbg1.your-objectstorage.com/osism/openstack-ironic-images/osism-esp.raw)
+   * [osism-esp.raw.CHECKSUM](https://nbg1.your-objectstorage.com/osism/openstack-ironic-images/osism-esp.raw.CHECKSUM)
 2. Copy the downloaded files to `/home/dragon` on the MetalBox node.
 3. Run `SKIP_DOWNLOAD=true update-ironic-images.sh` to update the Ironic images.
 
 ### With external connectivity
 
 1. Run `update-ironic-images.sh` to update the Ironic images.
+
+`update-ironic-images.sh` checks every image against its `.CHECKSUM` file;
+`osism-ipa.CHECKSUM` covers both IPA files. Without external connectivity, the files
+in `/home/dragon` are checked before any of them is copied, and
+`osism-node.qcow2.CHECKSUM` is required. If `osism-ipa.CHECKSUM` or
+`osism-esp.raw.CHECKSUM` is missing, the script copies those images without checking
+them and prints a warning.
+
+The new images are first written to a staging directory next to the current ones
+and only moved into place when all of them are complete and verified. A failed
+update leaves the images Ironic serves unchanged. Staging needs free space in
+`/opt/httpd/data/root` for one more copy of the images, about 2.6 GB, plus 1 GiB.
+The `STAGING` environment variable controls what happens when that space is not
+available:
+
+* `auto` (default): write the images in place instead, with a warning. A failed
+  update can then leave damaged images behind; run it again until it succeeds.
+* `always`: stop before writing anything.
+* `never`: always write the images in place.
 
 ## Update of the container registry
 
