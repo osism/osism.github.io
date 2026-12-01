@@ -1,9 +1,14 @@
 ---
 sidebar_label: Network
-sidebar_position: 15
+sidebar_position: 35
 ---
 
 # Network
+
+The upgrade of the Kolla `common` role in the
+[Infrastructure](./infrastructure.md) chapter must be completed before the
+upgrades in this chapter. The Open vSwitch upgrade depends on the upgraded
+`kolla-toolbox` service and on the facts gathered by that step.
 
 1. Open vSwitch (OVS)
 
