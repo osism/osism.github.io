@@ -198,6 +198,9 @@ with the image of that release.
 
 7. Move the cluster to the new cephx key type, in a maintenance window:
    [Move to the aes256k key type](./cephx-keys.md).
+   After a migration from ceph-ansible, do
+   [Step 8](../../migration-guide/cephadm/index.md#step-8-bring-the-cluster-in-line-with-a-new-deployment)
+   of the migration guide first.
 
 :::note RGW daemons deployed without `--networks`
 
