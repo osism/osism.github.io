@@ -817,11 +817,11 @@ radosgw-admin zonegroup list
 radosgw-admin zone list
 ```
 
-In a typical single-site OSISM deployment, the zone and zonegroup are `default`. The realm
-may be empty — the script below falls back to `default` in that case, giving a service ID
-of `default.default`.
-The service ID for the `ceph orch apply rgw` command is composed as
-`<realm_name>.<zone_name>` (e.g. `default.default`).
+In a typical single-site OSISM deployment, the zone and zonegroup are `default`, and the
+realm may be empty. The service ID for the `ceph orch apply rgw` command is the zone name,
+`default` in that case. That is the name `osism apply cephadm-rgw` gives the RGW service of
+a new OSISM 11 deployment. Under another name, such as `<realm>.<zone>`, that play would
+later deploy a second RGW service next to this one, which cannot bind its port.
 
 Determine the RGW frontend port from the ceph-ansible configuration
 (`environments/ceph/configuration.yml`). The variable `radosgw_frontend_port` contains
@@ -920,9 +920,8 @@ node, each different, then the public network. A node missing from it has no
 `radosgw_address` in the inventory. If SSL is used, add `--ssl` to the command:
 
 ```bash
-RGW_REALM=$(radosgw-admin realm list --format json | python3 -c "import json,sys; print(json.load(sys.stdin)['realms'][0])" 2>/dev/null || echo "default")
 RGW_ZONE=$(radosgw-admin zone list --format json | python3 -c "import json,sys; print(json.load(sys.stdin)['zones'][0])" 2>/dev/null || echo "default")
-RGW_SERVICE_ID="${RGW_REALM}.${RGW_ZONE}"
+RGW_SERVICE_ID="${RGW_ZONE}"
 RGW_PLACEMENT=$(osism get hosts -l ceph-rgw | awk 'NR>3 && /\|/ {print $2}' | paste -sd,)
 RGW_PORT=$(python3 -c "import yaml; print(yaml.safe_load(open('/opt/configuration/environments/ceph/configuration.yml')).get('radosgw_frontend_port', 8081))")
 RGW_NETWORKS=$(for node in ${RGW_PLACEMENT//,/ }; do
@@ -994,9 +993,9 @@ The output should look similar to this:
 
 ```console
 NAME                                       HOST            PORTS   STATUS         REFRESHED  AGE  MEM USE  MEM LIM  VERSION  IMAGE ID      CONTAINER ID
-rgw.default.default.testbed-node-3.dhmops  testbed-node-3  *:8081  running (39s)    32s ago  39s    90.7M        -  18.2.8   fb822dbe2ee6  d4b9a7c26ecd
-rgw.default.default.testbed-node-4.ibjvjy  testbed-node-4  *:8081  running (41s)    32s ago  41s    90.5M        -  18.2.8   fb822dbe2ee6  fcf4d6c837f4
-rgw.default.default.testbed-node-5.xcegdm  testbed-node-5  *:8081  running (43s)    32s ago  43s    91.5M        -  18.2.8   fb822dbe2ee6  569fd2afad81
+rgw.default.testbed-node-3.dhmops          testbed-node-3  *:8081  running (39s)    32s ago  39s    90.7M        -  18.2.8   fb822dbe2ee6  d4b9a7c26ecd
+rgw.default.testbed-node-4.ibjvjy          testbed-node-4  *:8081  running (41s)    32s ago  41s    90.5M        -  18.2.8   fb822dbe2ee6  fcf4d6c837f4
+rgw.default.testbed-node-5.xcegdm          testbed-node-5  *:8081  running (43s)    32s ago  43s    91.5M        -  18.2.8   fb822dbe2ee6  569fd2afad81
 ```
 
 Deployed with `--networks`, the `PORTS` column shows each daemon's address, such as
@@ -1276,7 +1275,7 @@ version across all daemon types.
 
    The match is on the legacy names, `client.rgw.<zone>.<host>.rgw<n>`. The sections of
    the cephadm daemons end in a random suffix, such as
-   `client.rgw.default.default.testbed-node-3.vcezwz`, and are not listed. Then remove
+   `client.rgw.default.testbed-node-3.vcezwz`, and are not listed. Then remove
    the listed options:
 
    ```bash
