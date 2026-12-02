@@ -25,6 +25,11 @@ cephadm rotates them when it upgrades Ceph.
 :::info Before you start
 
 * The cluster is managed by cephadm and runs Ceph Tentacle with OSISM 11.
+* On a cluster migrated from ceph-ansible,
+  [Step 8](../../migration-guide/cephadm/index.md#step-8-bring-the-cluster-in-line-with-a-new-deployment) of the
+  migration guide has been done. Without its item 1, cephadm does not write the
+  `client.admin` keyring to `/etc/ceph` on the monitor nodes, and after the rotation they
+  keep the old key; without its item 5, copies of the bootstrap keys stay on the nodes.
 * Plan a maintenance window, see [The maintenance window](#the-maintenance-window).
 
 :::

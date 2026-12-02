@@ -18,6 +18,11 @@ follows the procedure upstream documents in
 * The cluster is managed by cephadm and runs Ceph Tentacle, 20.2.4 or later, everywhere,
   see [Ceph](./index.md). The upgrade has already rotated the keys of the
   monitor, manager, OSD and MDS daemons cephadm manages.
+* On a cluster migrated from ceph-ansible,
+  [Step 8](../../migration-guide/cephadm/index.md#step-8-bring-the-cluster-in-line-with-a-new-deployment) of the
+  migration guide has been done. Without its item 1, cephadm does not write the
+  `client.admin` keyring to `/etc/ceph` on the monitor nodes, and after the rotation they
+  keep the old key; without its item 5, copies of the bootstrap keys stay on the nodes.
 * The OpenStack services run OSISM 11. Their images carry a Tentacle client, which
   reads `aes256k` keys; the Ubuntu Cloud Archive client of older images does not, and the
   services lose access to Ceph once their keys are rotated. To check, on a node that runs
