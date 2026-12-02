@@ -34,6 +34,9 @@ with the image of that release.
     ```console
     ceph auth ls 2>/dev/null | grep -E '^(mds\.[^.]+|client\.crash|client\.rgw\..+\.rgw[0-9]+)$'
     ```
+* After a migration from ceph-ansible, items 3 and 4 of
+  [Step 8](../../migration-guide/cephadm/index.md#step-8-bring-the-cluster-in-line-with-a-new-deployment)
+  of the migration guide come after this upgrade.
 * The manager runs OSISM 11, which carries the Tentacle image:
   `grep manager_version /opt/configuration/environments/manager/configuration.yml` on the
   manager node shows the release.
