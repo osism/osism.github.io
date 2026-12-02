@@ -1139,7 +1139,9 @@ ceph orch ps
 All daemons should appear in the `ceph orch ps` output with status `running`. In
 `ceph orch ls`, the crash, MDS and RGW services show a placement, because the
 orchestrator deployed them. The adopted monitor, manager and OSD services still show
-`<unmanaged>`, as in Step 5; this is expected. Cluster health should be `HEALTH_OK`.
+`<unmanaged>`, as in Step 5; this is expected, and
+[Step 8](#step-8-bring-the-cluster-in-line-with-a-new-deployment) gives the monitors and
+managers a placement. Cluster health should be `HEALTH_OK`.
 
 Verify that all daemons are running the same Ceph version (on the OSISM manager node):
 
@@ -1289,13 +1291,13 @@ version across all daemon types.
 
 :::note
 
-Keep `/etc/ceph/ceph.conf` and the keyrings in `/etc/ceph` on the nodes. They are still
-read: `cephadm shell` falls back to `/etc/ceph/ceph.conf` and
+Keep `/etc/ceph/ceph.conf` and the keyrings in `/etc/ceph` on the nodes for now. They are
+still read: `cephadm shell` falls back to `/etc/ceph/ceph.conf` and
 `/etc/ceph/ceph.client.admin.keyring`, and `osism apply copy-ceph-keys` collects the
 OpenStack keyrings from `/etc/ceph` on the first monitor node. cephadm does not manage
-these files on an adopted cluster (`ceph config get mgr
-mgr/cephadm/manage_etc_ceph_ceph_conf` returns `false`), so they stay as ceph-ansible
-left them and nothing updates them any more.
+these files on an adopted cluster yet, so they stay as ceph-ansible left them.
+[Step 8](#step-8-bring-the-cluster-in-line-with-a-new-deployment) hands them over to
+cephadm and removes what is no longer needed.
 
 One of them is stale after item 3: `/etc/ceph/ceph.client.crash.keyring` holds the key
 of the deleted `client.crash`. The cephadm crash daemons use their own keyrings under
@@ -1307,20 +1309,158 @@ sudo rm -f /etc/ceph/ceph.client.crash.keyring
 
 :::
 
+## Step 8: Bring the cluster in line with a new deployment
+
+After Step 7 the cluster runs under cephadm, but it still differs from a cluster that
+OSISM 11 deployed with cephadm, in ways that later procedures depend on:
+
+* cephadm does not manage `/etc/ceph` on the monitor nodes. After a rotation of the
+  `client.admin` key the files there keep the old key: `ceph` and `cephadm shell` on
+  those nodes are refused, and `osism apply copy-ceph-keys` copies the old keyring into
+  the configuration repository.
+* The monitors and managers have no service specification, so cephadm does not replace
+  one that fails. The nodes are registered with the addresses from Step 4, not with their
+  `monitor_address`.
+* The manager still runs the ceph-ansible container.
+* ceph-ansible's files stay on the nodes. Among them are the current bootstrap keys in
+  `/var/lib/ceph/bootstrap-*/`, which can register new OSDs, and, on the nodes that are
+  not monitors, ceph-ansible's full `ceph.conf`. Every user on the node can read it, and
+  it can contain the RGW Keystone password.
+
+This step removes these differences. It needs OSISM 11, and applies as well to a cluster
+that was migrated with an earlier version of this guide. Items 1, 2 and 5 can be done
+right after Step 7; items 3 and 4 depend on the Ceph release, see item 3.
+
+1. Let cephadm manage `/etc/ceph` on the monitor nodes. On the OSISM manager node:
+
+    ```bash
+    for node in $(osism get hosts -l ceph-mon | awk 'NR>3 && /\|/ {print $2}'); do
+        ceph orch host label add ${node} _admin
+    done
+    ceph orch client-keyring set client.admin label:_admin
+    ceph orch client-keyring ls
+    ```
+
+    Within a minute cephadm writes `/etc/ceph/ceph.client.admin.keyring` and a minimal
+    `/etc/ceph/ceph.conf` to the monitor nodes, owned by `root`, and keeps them current
+    from then on. It leaves the other files in `/etc/ceph` alone: the keyrings of the
+    OpenStack services stay, which `osism apply copy-ceph-keys` collects there. On a
+    monitor node, `sudo head -1 /etc/ceph/ceph.conf` then prints
+    `# minimal ceph.conf for <FSID>`.
+
+2. Switch off ceph-ansible on the manager. Set in the configuration repository:
+
+    ```yaml title="environments/manager/configuration.yml"
+    ceph_ansible_enable: false
+    ```
+
+    Commit and push, then on the OSISM manager node:
+
+    ```bash
+    osism apply configuration
+    osism apply manager -- -e manager_service_allow_restart=false
+    sudo systemctl stop manager.service
+    (cd /opt/manager && sudo docker compose down)
+    sudo systemctl start manager.service
+    ```
+
+    Recreate the manager containers this way rather than restarting the service. A
+    restart removes the `ceph-ansible` container and creates the network of the other
+    containers anew; they then lose their names on it and cannot reach each other
+    (`osism` reports "Error -3 connecting to redis"). Wait until `docker ps` lists all
+    manager containers as `healthy`, which takes a few minutes;
+    `docker ps -a | grep ceph-ansible` then prints nothing.
+
+    As after an [update of the manager](../../upgrade-guide/manager.mdx), recreating the
+    containers discards the vault password held by the OSISM workers and the facts
+    cache. Set them again before the next `osism apply`:
+
+    ```bash
+    osism set vault password
+    osism apply facts
+    ```
+
+    Do not use the `osism apply ceph-*` commands of ceph-ansible from now on: their tasks
+    wait for a worker that no longer exists.
+
+3. Check the Ceph release. `ceph_version` in `environments/configuration.yml` must name the
+   release the cluster runs, as `ceph versions` shows it. The play in item 4 sets the
+   cluster's container image to the image of that release; with a different release,
+   cephadm would deploy every daemon it places or redeploys from then on with the other
+   release. On a cluster that is about to be upgraded from Reef to Tentacle, do the
+   [Ceph upgrade](../../upgrade-guide/ceph/index.md#ceph-managed-by-cephadm) first and
+   continue with item 4 afterwards.
+
+4. Apply the services as a new deployment does. On the OSISM manager node:
+
+    ```bash
+    osism apply cephadm-hosts
+    osism apply cephadm-mons
+    ceph orch host ls
+    ceph orch ls
+    ```
+
+    `cephadm-hosts` registers each Ceph node again with its `monitor_address`, labels the
+    monitor nodes `_admin` and sets the container image and the networks. `cephadm-mons`
+    gives the monitors and managers a placement on the hosts of the `ceph-mon` and
+    `ceph-mgr` groups, and the crash service the hosts of the `ceph` group; cephadm keeps
+    the adopted daemons. `ceph orch ls` then shows a placement for `mon`, `mgr` and
+    `crash`, every daemon running. `osd` stays `<unmanaged>`, as on a new deployment.
+
+    If the cluster was migrated with an earlier version of this guide, its RGW service is
+    named `<realm>.<zone>`, such as `rgw.default.default` in `ceph orch ls rgw`.
+    `osism apply cephadm-rgw` expects the zone name alone and would deploy a second
+    service next to it, which cannot bind its port. Replace the service; S3 and Swift are
+    unavailable for about a minute. First check that the play deploys RGW at all: it
+    ends without doing anything unless `environments/ceph/configuration.yml` sets
+    `enable_ceph_rgw: true`, and a configuration repository from ceph-ansible may not set
+    it there. Then, on the OSISM manager node:
+
+    ```bash
+    ceph orch rm rgw.default.default
+    osism apply cephadm-rgw
+    ceph orch ls rgw
+    ```
+
+    `ceph orch ls rgw` shows the service under the zone name, such as `rgw.default`, with
+    every daemon running. If `osism apply cephadm-rgw` already ran before and failed,
+    remove only the old service; the new one then starts by itself.
+
+5. Remove ceph-ansible's files from the Ceph nodes. Do this after item 1, so that cephadm
+   has taken over `/etc/ceph` on the monitor nodes. On the OSISM manager node:
+
+    ```bash
+    MONS=$(osism get hosts -l ceph-mon | awk 'NR>3 && /\|/ {print $2}')
+    for node in $(osism get hosts -l ceph | awk 'NR>3 && /\|/ {print $2}'); do
+        ssh ${node} "sudo rm -rf /var/lib/ceph/bootstrap-* /var/lib/ceph/crash /var/lib/ceph/mds /var/lib/ceph/mgr /var/lib/ceph/mon /var/lib/ceph/osd /var/lib/ceph/radosgw /var/lib/ceph/tmp; sudo rm -f /etc/ceph/ceph.mon.keyring /etc/ceph/monmap /etc/ceph/ceph.mgr.*.keyring /etc/logrotate.d/ceph" </dev/null
+        if ! echo "${MONS}" | grep -qx "${node}"; then
+            ssh ${node} "sudo rm -f /etc/ceph/ceph.conf; sudo rmdir /etc/ceph 2>/dev/null; true" </dev/null
+        fi
+    done
+    ```
+
+    This leaves `/var/lib/ceph/<FSID>/` and the `cephadm` files in `/var/lib/ceph`, and
+    on the monitor nodes the files cephadm manages and the keyrings of the OpenStack
+    services in `/etc/ceph`. The other nodes have no `/etc/ceph` any more, as on a new
+    deployment. The mon and mgr keyrings removed from `/etc/ceph` are of no use after a
+    Ceph upgrade, which gives those daemons new keys. The bootstrap keys stay valid in
+    the cluster until they are rotated, but no longer lie on the nodes.
+
 ## Post-migration operations
 
-After migration, Ceph lifecycle operations are performed through cephadm and the
-Ceph orchestrator instead of `osism apply ceph-*` commands.
+After Step 8, the cluster is operated as one that OSISM 11 deployed with cephadm, with the
+plays of the [Ceph deploy guide](../../deploy-guide/services/ceph/index.mdx) instead of the
+`osism apply ceph-*` commands of ceph-ansible:
 
-| ceph-ansible (before)             | cephadm (after)                         |
-|:----------------------------------|:----------------------------------------|
-| `osism apply ceph-mons`           | `ceph orch apply mon`                   |
-| `osism apply ceph-mgrs`           | `ceph orch apply mgr`                   |
-| `osism apply ceph-osds`           | `ceph orch apply osd`                   |
-| `osism apply ceph-rgws`           | `ceph orch apply rgw`                   |
-| `osism apply ceph-mdss`           | `ceph orch apply mds`                   |
-| Editing `configuration.yml`       | `ceph config set <section> <key> <val>` |
-| `osism apply ceph-rolling_update` | `ceph orch upgrade start --image <img>` |
+| ceph-ansible (before)             | cephadm (after)                                                                 |
+|:----------------------------------|:--------------------------------------------------------------------------------|
+| `osism apply ceph-mons`           | `osism apply cephadm-mons`                                                      |
+| `osism apply ceph-mgrs`           | `osism apply cephadm-mons`                                                      |
+| `osism apply ceph-osds`           | `osism apply cephadm-osds`                                                      |
+| `osism apply ceph-rgws`           | `osism apply cephadm-rgw`                                                       |
+| `osism apply ceph-mdss`           | `osism apply cephadm-mds`                                                       |
+| Editing `configuration.yml`       | `osism apply cephadm-config`, or `ceph config set <section> <key> <val>`        |
+| `osism apply ceph-rolling_update` | [Ceph upgrade guide](../../upgrade-guide/ceph/index.md#ceph-managed-by-cephadm) |
 
 For the full cephadm operations reference, see the
 [cephadm documentation](https://docs.ceph.com/en/latest/cephadm/).
