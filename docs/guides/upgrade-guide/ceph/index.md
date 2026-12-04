@@ -139,11 +139,8 @@ with the image of that release.
     Every daemon reports the target version from step 2. The cluster is `HEALTH_WARN`, from client
     keys of the old key type (`AUTH_INSECURE_CLIENT_KEY_TYPE`) and from the monitors
     still allowing that type (`AUTH_INSECURE_KEYS_ALLOWED`, `AUTH_INSECURE_KEYS_CREATABLE`,
-    `AUTH_INSECURE_ROTATING_SERVICE_KEY_TYPE`). The cluster works with these warnings.
-    They clear once the remaining keys have been rotated and the old key type is
-    disallowed. Do not rotate the keys of the OpenStack services without distributing
-    them: a service loses access to Ceph as soon as its key is rotated, until the new key
-    is in the configuration repository and the service has been applied.
+    `AUTH_INSECURE_ROTATING_SERVICE_KEY_TYPE`). The cluster works with these warnings;
+    step 7 clears them.
 
     After an upgrade from Reef, remove `mon_mds_skip_sanity`. cephadm on Reef sets it on
     the monitors when an upgrade starts and removes it when the upgrade is done; from
@@ -198,6 +195,12 @@ with the image of that release.
     ```
 
     `ceph --version` on the manager then reports the same Tentacle version.
+
+7. Move the cluster to the new cephx key type, in a maintenance window:
+   [Move to the aes256k key type](./cephx-keys.md).
+   After a migration from ceph-ansible, do
+   [Step 8](../../migration-guide/cephadm/index.md#step-8-bring-the-cluster-in-line-with-a-new-deployment)
+   of the migration guide first.
 
 :::note RGW daemons deployed without `--networks`
 
