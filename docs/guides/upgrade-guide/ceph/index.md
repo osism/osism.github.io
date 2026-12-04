@@ -34,6 +34,9 @@ with the image of that release.
     ```console
     ceph auth ls 2>/dev/null | grep -E '^(mds\.[^.]+|client\.crash|client\.rgw\..+\.rgw[0-9]+)$'
     ```
+* After a migration from ceph-ansible, items 3 and 4 of
+  [Step 8](../../migration-guide/cephadm/index.md#step-8-bring-the-cluster-in-line-with-a-new-deployment)
+  of the migration guide come after this upgrade.
 * The manager runs OSISM 11, which carries the Tentacle image:
   `grep manager_version /opt/configuration/environments/manager/configuration.yml` on the
   manager node shows the release.
@@ -141,6 +144,20 @@ with the image of that release.
     disallowed. Do not rotate the keys of the OpenStack services without distributing
     them: a service loses access to Ceph as soon as its key is rotated, until the new key
     is in the configuration repository and the service has been applied.
+
+    After an upgrade from Reef, remove `mon_mds_skip_sanity`. cephadm on Reef sets it on
+    the monitors when an upgrade starts and removes it when the upgrade is done; from
+    Squid on, cephadm does neither. The upgrade starts under a Reef manager and ends
+    under a Tentacle manager, so the option stays set, and the monitors skip their
+    consistency checks of the CephFS maps for good. Nothing reports it:
+
+    ```console
+    ceph config rm mon mon_mds_skip_sanity
+    ceph config get mon mon_mds_skip_sanity
+    ```
+
+    The second command prints `false`. On an update within Tentacle the option is not
+    set; the first command then changes nothing.
 
 5. Remove `rgw_keystone_api_version`, if the cluster sets it. Tentacle no longer knows the
    option (`ceph config dump` lists it as `unknown`) and the RGW daemons ignore it:
