@@ -1,7 +1,7 @@
 ---
 sidebar_label: Ceph
 sidebar_key: upgrade-guide-ceph
-sidebar_position: 20
+sidebar_position: 25
 ---
 
 # Ceph
