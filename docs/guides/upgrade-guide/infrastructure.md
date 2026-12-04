@@ -79,21 +79,39 @@ sidebar_position: 30
    osism apply -a upgrade redis
    ```
 
-5. Memcached
+5. Horizon
+
+   ```bash
+   osism apply -a pull horizon
+   osism apply -a upgrade horizon
+   ```
+
+   Horizon is upgraded right after the key-value store, which holds its sessions, and not
+   with the other OpenStack services. From OpenStack 2026.1 on, Horizon runs under uWSGI on
+   port 8080 instead of Apache on port 80, and the upgraded loadbalancer already sends
+   requests to the new port. Until Horizon itself is upgraded, it answers with
+   `503 Service Unavailable`. The upgraded Horizon works with the OpenStack services that
+   are not upgraded yet.
+
+   If Horizon answers with `Something went wrong!` afterwards, check its log for an `OfflineGenerationError`.
+   That error and its solution are documented in the
+   [OpenStack Troubleshooting Guide](../troubleshooting-guide/openstack.mdx).
+
+6. Memcached
 
    ```bash
    osism apply -a pull memcached
    osism apply -a upgrade memcached
    ```
 
-6. RabbitMQ
+7. RabbitMQ
 
    ```bash
    osism apply -a pull rabbitmq
    osism apply -a upgrade rabbitmq
    ```
 
-7. MariaDB
+8. MariaDB
 
    ```bash
    osism apply -a pull mariadb

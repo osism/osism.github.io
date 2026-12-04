@@ -93,14 +93,3 @@ of the APIs. This downtime is usually less than 1 minute.
 
    This step is only necessary if the Amphora driver is used. If OVN is used as the driver,
    this step is not necessary.
-
-10. Horizon
-
-    ```bash
-    osism apply -a pull horizon
-    osism apply -a upgrade horizon
-    ```
-
-    If Horizon answers with `Something went wrong!` afterwards, check its log for an `OfflineGenerationError`.
-    That error and its solution are documented in the
-    [OpenStack Troubleshooting Guide](../troubleshooting-guide/openstack.mdx).
