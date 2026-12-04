@@ -28,10 +28,99 @@ independently of it.
 
 | Release | Release Date      |
 |:--------|:------------------|
+| 11.1.0  | 4. December 2026  |
 | 11.0.3  | 12. November 2026 |
 | 11.0.2  | 20. October 2026  |
 | 11.0.1  | 11. October 2026  |
 | 11.0.0  | 8. October 2026   |
+
+## 11.1.0
+
+### Ceph key rotation
+
+OSISM can now rotate cephx keys without an outage. `osism apply cephadm-rotate-keys` rotates the keys you select with `-e ceph_rotate_keys=<list>`, using any of `openstack`, `client.admin`, `crash`, `rgw`, `bootstrap`, or `lockbox`. OpenStack service keys and `client.admin` are staged (the old key keeps working until you commit), written to the monitors and to the manager's configuration checkout; crash, RGW, bootstrap, and lockbox keys are rotated in place with rolling restarts. The play refuses monitor, manager, OSD, and MDS keys, since cephadm itself manages those, and it is safe to rerun: a staged key younger than `ceph_rotate_keys_min_age` (default 24h) is left alone.
+
+After staging an OpenStack or admin key, commit it, run `osism apply configuration`, then apply or restart the affected service as usual to pick up the new key; Cinder and Nova keys rotate together, followed by live-migrating any guests still running against the old key.
+
+`osism apply validate-ceph-keys` (also callable as `osism validate ceph-keys`) checks for pending keys, keys still using the old `aes` type (only flagged when `ceph_validate_strict` is set), keyring mismatches between the monitors and the manager's configuration checkout, and guests still running against a since-rotated key. It writes a JSON report under `/opt/reports/validator/`. As part of this work, `ceph_validate_strict` is now read with an explicit default of `false` in `validate-ceph-mons` too; previously setting it to `false` explicitly was still treated as strict.
+
+### OpenStack services (2026.1)
+
+- **Cinder and Glance image upload**: a service-to-service authentication fix between Cinder and Glance removes `HTTP 403` errors from `fetch_image_location` and restores fast copy-on-write volume cloning for backends such as RBD that were silently falling back to slow image downloads.
+- **Pure Storage FlashArray**: Cinder now checks the FlashArray SDK's own response instead of assuming success, so array limits or other failures on volume and snapshot create, clone, extend, revert, and consistency-group operations are reported instead of silently appearing to succeed. This also fixes `revert_to_snapshot`, which previously sent its arguments in the wrong order and left the volume unchanged.
+- **NVMe-oF host locking**: a backported fix stops cinder-volume and nova-compute from locking each other out of the shared NVMe host NQN when glance-api runs on the same host.
+- **Octavia on tenant networks**: a backported fix starts Open vSwitch on octavia-health-manager hosts when `octavia_network_type` is set to `tenant` (OSISM's own default is `provider`, so this only applies if you have overridden it).
+- **ProxySQL and Galera reads**: the backup writer node in a Galera cluster now also serves read queries instead of sitting idle, spreading reads across one more node wherever ProxySQL is in use.
+- **Prometheus vault-encrypted passwords**: the Prometheus precheck no longer fails when `prometheus_bcrypt_salt`, `prometheus_password`, `prometheus_grafana_password`, or `prometheus_skyline_password` are Ansible Vault encrypted.
+- **RabbitMQ TLS precheck**: the RabbitMQ precheck no longer fails with "No TLS certificate/key provided" when a deployment relies on the shared `kolla_tls_backend_cert`/`kolla_tls_backend_key` fallback.
+- **uWSGI workers fail fast**: services running under uWSGI now set `need-app`, so a worker that fails to load its application exits instead of answering every request with an HTTP 500.
+- **Container health checks**: a container health check regression that caused unhealthy containers to be skipped during checks has been fixed.
+- **ProxySQL internal TLS documentation correction**: if you created `proxysql-ca.pem` to work around the ProxySQL database internal TLS issue, place it under `kolla_certificates_dir`, not `certificates_internal_dir`.
+- **CloudKitty HAProxy timeouts**: two new variables, `haproxy_cloudkitty_api_client_timeout` and `haproxy_cloudkitty_api_server_timeout` (default one minute), help with CloudKitty's v1 API, which has no pagination and can need longer timeouts for large requests.
+
+### Unified OpenStack credentials for the osism CLI and Ansible plays
+
+Ansible plays that run locally against the OpenStack API (network-external, flavors, tempest, and similar site plays) now authenticate the same way the osism CLI already does. osism-ansible generates a short-lived openstacksdk secure file from the `os_password_<cloud>` secret in `environments/openstack/secrets.yml` and points `OS_CLIENT_SECURE_FILE` at it, instead of relying on a separately maintained `environments/openstack/secure.yml`.
+
+Both the CLI and these plays now also skip a vault-encrypted `secure.yml`/`secure.yaml` fallback, since openstacksdk cannot read an Ansible Vault file anyway, and report the missing `os_password_<cloud>` setting clearly instead of failing with an SDK parse error. A plain-text `secure.yml` keeps working unchanged, and no migration is needed if `os_password_<cloud>` is already set.
+
+### FRR reliability improvements
+
+`frr_check_loopback_interface` is enabled by default again. It now also accepts an interface that netplan has declared but not yet brought up, which fixes the failure on Ironic-deployed nodes that had it temporarily turned off. During the first-boot play a missing interface only produces a warning, since a hard failure there would leave a freshly provisioned node without any network. Set `frr_check_loopback_interface: false` to skip the check.
+
+FRR is now also restarted after netplan apply and after systemd-networkd starts, since both remove FRR's kernel nexthop objects and FRR does not reinstall its BGP ECMP routes, including the default route, on its own. This fixes ECMP and default routes disappearing after a link reconfiguration.
+
+### Docker Compose systemd unit fixes
+
+The Docker Compose systemd unit no longer reports as failed after a normal stop, and it now waits for its containers to actually start before the unit is considered active, closing a restart race that could leave containers in a naming conflict. A redundant `docker compose up -d` handler that could race with container creation after a compose unit restart has also been removed.
+
+### osism CLI and apply reliability
+
+- Fire-and-forget jobs for `osism apply reboot` and `osism apply halt` now outlive their own sleep, so they actually reboot or halt the node; previously the background job could be killed before the reboot ran.
+- Cached Ansible facts are now read under both the legacy and the ansible-core 2.19+ facts-cache key schema, fixing stale or missing data in `osism get facts`, `osism dump facts`, `osism get states`, the inventory facts API, the RabbitMQ node-address lookup, `osism reset facts`, and the `osism apply` freshness check.
+- `osism openstack` now forwards global options (`--debug`, `--help`, `--version`, `--log-file`) to the wrapped OpenStack CLI when placed after a `--`; before, the wrapper's own argument parser consumed them first.
+
+ansible-core has moved from 2.18.18 to 2.20.10 in this release; the reboot/halt and facts-cache fixes above specifically restore behavior that changed starting with ansible-core 2.19.
+
+### Validation improvements
+
+- `network_connectivity` pings are now sized using the configured route MTU instead of a cached path MTU, avoiding false passes after a hop reports a smaller MTU.
+- Tempest runs now discover the compute, volume, and placement max microversions from the cloud's own APIs instead of assuming the latest known one, preventing failures on deployments that don't support every microversion the validations collection knows about.
+
+### openstack-image-manager
+
+The image meta schema now accepts `hw_rescue_device` and `hw_rescue_bus`, letting an image definition pin the device and bus Nova attaches a rescue image as, so device rescue stays stable regardless of the original image's own device properties. Contributed by Trygve Vea ([@kvisle](https://github.com/kvisle)).
+
+### openstack-flavor-manager
+
+Flavor creation no longer fails on clouds that support compute API microversion 2.102, since `rxtx_factor` is no longer sent on those clouds.
+
+### MetalBox
+
+The following changes are only relevant for the [MetalBox](../concepts/metalbox.md) and the OSISM Manager running on it. They add no new functionality to an OSISM Manager that is used to deploy an OpenStack environment.
+
+#### Baremetal node management
+
+- **Per-device first-boot overrides**: a NetBox device's config context can now include a `first_boot` mapping that overrides first-boot play variables for that device only, layered on top of its `local_context_data` (minus `frr_parameters` and `netplan_parameters`) without touching any other play. `first_boot` must be a mapping; anything else fails the deploy instead of being silently ignored. The inventory reconciler does not export `first_boot` as a host variable, so its values reach only the first-boot play.
+- **Credential safety during sync**: baremetal node sync now aborts instead of continuing when Ansible Vault secrets fail to decrypt, so BMC credentials are never silently replaced with defaults. Secret values are masked in the update output, and a `KeyError` for drivers without mapped credentials, such as `fake-hardware`, is fixed.
+- **`osism baremetal list --details`**: shows state-since, target state, automated-clean flag, maintenance reason, and last error for each node.
+- **No SSH key warning**: the first-boot play now warns when it installs no operator SSH key, since the node is then reachable after deployment only through credentials built into the image.
+
+#### Hardware and cabling reports
+
+- **Cabling check**: `osism report lldp` now compares live LLDP neighbours against the cabling documented in NetBox and reports missing, mismatched, or swapped cables, with filtering, a strict mode, and table/CSV/JSON output.
+- **`osism report transceiver`**: reports transceiver and NIC hardware of nodes and SONiC switches, selected via NetBox filters or name patterns, with table/CSV/JSON output.
+
+#### Redfish management
+
+- **`osism manage redfish clock`**: compares a node's Redfish manager clock against the conductor's own clock.
+- **`osism manage redfish firmware`**: lists the firmware inventory of a system.
+- **`osism manage redfish validate`**: validates a node's Redfish service against Ironic's `OpenStackIronicProfile` interoperability profile, with a `--full` scope and `--format json` output.
+
+#### SONiC configuration
+
+- **`SONIC_BGP_MAX_PATHS`**: a new conductor environment variable (default `2`) sets the default `max_ebgp_paths`/`max_ibgp_paths` used in SONiC BGP configuration; a device's own `sonic_parameters` or a segment's config context can still override it per device.
+- **Management gateway override**: a segment's NetBox config context can now set `_segment_mgmt_gateway_ipv4` to override a SONiC switch's management gateway.
 
 ## 11.0.3
 
