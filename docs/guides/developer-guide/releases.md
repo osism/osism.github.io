@@ -169,10 +169,29 @@ from `2025.2`):
 
 7. Create the final release version (e.g. `10.1.0`) in the osism/release
    repository as described in its README. It must pin the same versions as
-   the last tested release candidate. Do not merge any updates in the
-   osism/release repository or build new component images in between:
+   the last tested release candidate. Do not build new component images in
+   between, and do not take over updates that were merged into `latest/` in
+   the osism/release repository after the release candidate was created:
    anything that changes after the last release candidate has not been
    tested.
+
+   The final release reuses the component tags, images and changelogs of the
+   release candidate, so steps 1 to 3 are not repeated. Changes merged into
+   a component after its release tag are left for the next release.
+
+   Promote the last release candidate with `create-version.sh --from`, as
+   described in
+   [Promoting a release candidate](https://github.com/osism/release#promoting-a-release-candidate)
+   in the osism/release README:
+
+   ```bash
+   ./scripts/create-version.sh --from 10.1.0-rc.2 10.1.0
+   ```
+
+   It copies the release candidate's `base.yml` and changes only
+   `manager_version`. Without `--from`, the script freezes `latest/`, which
+   Renovate keeps updating after the release candidate is created, so it
+   refuses to run for a version that has release candidates.
 
 8. Add the release to `seed/files/releases.txt` in the
    [osism/container-images](https://github.com/osism/container-images)
@@ -182,6 +201,13 @@ from `2025.2`):
    unlisted release stops with `no collection set for manager_version`. The
    testbed jobs switched in the next step deploy exactly such a manager.
    Remove the release candidates listed in step 5 at the same time.
+
+   The seed image build reads `<version>/base.yml` of every listed release
+   from the `main` branch of the osism/release repository, so merge the pull
+   request of step 7 first. For the same reason, move the release candidate
+   directories to `archive/` in the osism/release repository only after a
+   seed image without them is published: while `releases.txt` still lists a
+   release candidate, archiving its directory breaks the seed image build.
 
 9. Switch the pinned stable jobs in the
    [osism/testbed](https://github.com/osism/testbed) repository to the new
@@ -217,7 +243,9 @@ from `2025.2`):
    [Release notes generation](https://github.com/osism/release#5-release-notes-generation-per-release)
    in the osism/release README. The release notes are generated from the
    changelogs of step 3, so all changelog pull requests must be merged
-   first. For a major release, first create the new page
+   first. The release is compared with the previous final release, not with
+   its release candidates, so the notes cover every change since that
+   release. For a major release, first create the new page
    `docs/release-notes/osism-N.md` with a release table: the release notes
    generation only adds to an existing page.
 
