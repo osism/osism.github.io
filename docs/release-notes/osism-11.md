@@ -5,14 +5,6 @@ sidebar_position: 5
 
 # OSISM 11
 
-:::warning
-
-OSISM 11 is validated for **new installations only**. Upgrading an existing
-deployment to OSISM 11 is not covered by its releases so far. Do not upgrade an
-existing environment to OSISM 11 until a release documents the upgrade path.
-
-:::
-
 :::info
 
 OSISM 11 supports only OpenStack 2026.1 Gazpacho. Following the
