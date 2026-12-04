@@ -5,10 +5,24 @@ sidebar_position: 20
 
 # Upgrade Guide
 
-In the examples, the pull of images (if supported by a role) is always run first. While
-this is optional, it is recommended to speed up the execution of the upgrade action in
-the second step. This significantly reduces the times required for the restart from a
-service.
+This guide describes how to upgrade a cluster deployed with OSISM to a newer OSISM
+release. It covers updates within a major release, for example from 11.0.2 to 11.0.3,
+as well as upgrades to a new major release, for example from OSISM 10 to OSISM 11.
+
+The guide is meant to be read sequentially. Its chapters build on each other and are
+worked through in the order of the sidebar, starting with the [Manager](./manager.mdx)
+and ending with [OpenStack](./openstack.md). Skip the chapters of services that are not
+deployed in the cluster. The [MetalBox](./metalbox/index.md) chapter is independent of
+this order and only applies to environments with a MetalBox.
+
+Before you start, read the [release notes](../../release-notes/index.md) of the target
+release. For an upgrade to a new major release, also read the section for that release
+below, such as [Upgrading to OSISM 11](#upgrading-to-osism-11), before the Manager
+chapter.
+
+Where a role supports it, the examples pull the new images first and run the upgrade
+second. The pull is optional, but it shortens the upgrade action and with it the time a
+service is restarted.
 
 ## Upgrading to OSISM 11
 
