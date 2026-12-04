@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Releases | OSISM – Sovereign Cloud Platform</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://osism.tech/img/docusaurus-social-card.jpg"><meta data-rh="true" name="twitter:image" content="https://osism.tech/img/docusaurus-social-card.jpg"><meta data-rh="true" property="og:url" content="https://osism.tech/docs/guides/developer-guide/releases"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Releases | OSISM – Sovereign Cloud Platform"><meta data-rh="true" name="description" content="How we handle releases"><meta data-rh="true" property="og:description" content="How we handle releases"><link data-rh="true" rel="icon" href="/img/favicon.png"><link data-rh="true" rel="canonical" href="https://osism.tech/docs/guides/developer-guide/releases"><link data-rh="true" rel="alternate" href="https://osism.tech/docs/guides/developer-guide/releases" hreflang="en"><link data-rh="true" rel="alternate" href="https://osism.tech/docs/guides/developer-guide/releases" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Guides","item":"https://osism.tech/docs/guides/"},{"@type":"ListItem","position":2,"name":"Developer Guide","item":"https://osism.tech/docs/guides/developer-guide/"},{"@type":"ListItem","position":3,"name":"Releases","item":"https://osism.tech/docs/guides/developer-guide/releases"}]}</script><link rel="stylesheet" href="/assets/css/styles.5a2c7df3.css">
-<script src="/assets/js/runtime~main.dff10cad.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.5fb5bfa7.js" defer="defer"></script>
 <script src="/assets/js/main.74036ee3.js" defer="defer"></script>
 </head>
 <body>
@@ -152,10 +152,23 @@ candidate from them (e.g. <code>10.1.0-rc.2</code>). Repeat steps 5 and 6 for it
 <li class="">
 <p>Create the final release version (e.g. <code>10.1.0</code>) in the osism/release
 repository as described in its README. It must pin the same versions as
-the last tested release candidate. Do not merge any updates in the
-osism/release repository or build new component images in between:
+the last tested release candidate. Do not build new component images in
+between, and do not take over updates that were merged into <code>latest/</code> in
+the osism/release repository after the release candidate was created:
 anything that changes after the last release candidate has not been
 tested.</p>
+<p>The final release reuses the component tags, images and changelogs of the
+release candidate, so steps 1 to 3 are not repeated. Changes merged into
+a component after its release tag are left for the next release.</p>
+<p>Promote the last release candidate with <code>create-version.sh --from</code>, as
+described in
+<a href="https://github.com/osism/release#promoting-a-release-candidate" target="_blank" rel="noopener noreferrer" class="">Promoting a release candidate</a>
+in the osism/release README:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">./scripts/create-version.sh --from 10.1.0-rc.2 10.1.0</span><br></div></code></pre></div></div>
+<p>It copies the release candidate&#x27;s <code>base.yml</code> and changes only
+<code>manager_version</code>. Without <code>--from</code>, the script freezes <code>latest/</code>, which
+Renovate keeps updating after the release candidate is created, so it
+refuses to run for a version that has release candidates.</p>
 </li>
 <li class="">
 <p>Add the release to <code>seed/files/releases.txt</code> in the
@@ -166,6 +179,12 @@ refuses a <code>manager_version</code> it has no set for: a manager pinned to an
 unlisted release stops with <code>no collection set for manager_version</code>. The
 testbed jobs switched in the next step deploy exactly such a manager.
 Remove the release candidates listed in step 5 at the same time.</p>
+<p>The seed image build reads <code>&lt;version&gt;/base.yml</code> of every listed release
+from the <code>main</code> branch of the osism/release repository, so merge the pull
+request of step 7 first. For the same reason, move the release candidate
+directories to <code>archive/</code> in the osism/release repository only after a
+seed image without them is published: while <code>releases.txt</code> still lists a
+release candidate, archiving its directory breaks the seed image build.</p>
 </li>
 <li class="">
 <p>Switch the pinned stable jobs in the
@@ -207,7 +226,9 @@ repository by following
 <a href="https://github.com/osism/release#5-release-notes-generation-per-release" target="_blank" rel="noopener noreferrer" class="">Release notes generation</a>
 in the osism/release README. The release notes are generated from the
 changelogs of step 3, so all changelog pull requests must be merged
-first. For a major release, first create the new page
+first. The release is compared with the previous final release, not with
+its release candidates, so the notes cover every change since that
+release. For a major release, first create the new page
 <code>docs/release-notes/osism-N.md</code> with a release table: the release notes
 generation only adds to an existing page.</p>
 </li>
