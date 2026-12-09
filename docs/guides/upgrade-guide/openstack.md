@@ -93,3 +93,14 @@ of the APIs. This downtime is usually less than 1 minute.
 
    This step is only necessary if the Amphora driver is used. If OVN is used as the driver,
    this step is not necessary.
+
+   Running amphorae keep the image they were built from. To rebuild them on the image from
+   9.1, fail over each load balancer:
+
+   ```bash
+   openstack --os-cloud admin loadbalancer failover <loadbalancer>
+   ```
+
+   A failover takes about 5 minutes. With the default `ACTIVE_STANDBY` topology clients see
+   about a second of interruption; a load balancer with the `SINGLE` topology is down during
+   its failover.
