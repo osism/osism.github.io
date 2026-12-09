@@ -181,7 +181,8 @@ Review these before the upgrade, and opt out where the previous behaviour is nee
 
 1. Clear the OpenSearch settings that OpenSearch 3 archived on its first start. The upgrade
    from OSISM 10 moves OpenSearch from 2 to 3, and the archived settings make every later
-   `osism apply -a upgrade opensearch` fail with HTTP 400 at `Disable shard allocation`:
+   change of the cluster settings fail with HTTP 400, including `Disable shard allocation`
+   in every later `osism apply -a upgrade opensearch`:
 
     ```bash
     curl -X PUT https://api-int.testbed.osism.xyz:9200/_cluster/settings \
