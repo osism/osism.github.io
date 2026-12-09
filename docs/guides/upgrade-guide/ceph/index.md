@@ -114,8 +114,9 @@ with the image of that release.
     * Each time cephadm upgrades or redeploys the MDS daemons, the cluster log shows
       `MDS_ALL_DOWN` as an error that clears within a fraction of a second.
     * When the upgrade finishes, cephadm sets the new service ticket type and lifts its
-      mutes. For a few seconds, until the monitors have applied the change, the cluster
-      reports `HEALTH_ERR` for `AUTH_INSECURE_SERVICE_TICKETS`; it clears on its own.
+      mutes. If the monitors have not applied the change by then, the cluster reports
+      `HEALTH_ERR` for `AUTH_INSECURE_SERVICE_TICKETS` for a few seconds; it clears on its
+      own.
 
     If following the upgrade is interrupted, for example because your session ends or
     `ceph orch upgrade status` fails for a moment while the managers fail over, cephadm
