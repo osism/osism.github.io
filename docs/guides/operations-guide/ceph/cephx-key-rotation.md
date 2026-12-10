@@ -225,14 +225,16 @@ reports the new key of `client.glance` as pending after `osism apply glance`, up
 download an image; for `client.cinder-backup`, create a backup. Then check again.
 
 `client.admin` is what `ceph` on the manager uses. Its old key keeps working until the
-commit, which `osism apply cephclient` brings. From staging until about ten minutes after
-the commit, `ceph` and `cephadm shell` on the monitor nodes cannot read their admin
-keyring: cephadm writes it there with the staged key, which Ceph clients cannot read, and
-replaces it only some minutes after the commit. Until then, the check fails for
-`client.admin` on each monitor node: the copy "carries a pending key line, which Ceph
-clients cannot read". Run it again about ten minutes after `osism apply cephclient`. The
-manager is not affected. If the key is committed early and `ceph` on the manager fails,
-`osism apply cephclient` installs the new keyring from the manager's checkout.
+commit. `osism apply cephclient` only installs the new keyring on the manager; the first
+`ceph` command there after it commits the key, and `osism validate ceph-keys` is such a
+command. From staging until about ten minutes after the commit, `ceph` and `cephadm shell`
+on the monitor nodes cannot read their admin keyring: cephadm writes it there with the
+staged key, which Ceph clients cannot read, and replaces it only some minutes after the
+commit. Until then, the check fails for `client.admin` on each monitor node: the copy
+"carries a pending key line, which Ceph clients cannot read". Run it again about ten
+minutes after `osism apply cephclient`. The manager is not affected. If the key is
+committed early and `ceph` on the manager fails, `osism apply cephclient` installs the new
+keyring from the manager's checkout.
 
 ## 5. client.cinder and client.nova
 
