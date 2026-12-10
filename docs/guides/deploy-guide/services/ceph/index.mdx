@@ -253,6 +253,22 @@ Step 3 is then performed **later after** the OpenStack Keystone service has been
    osism apply kolla-ceph-rgw
    ```
 
+   If `update_keystone_service_user_passwords` is `true`, the OSISM default up
+   to OpenStack 2026.1, restart the RGW daemons after this step, and after every
+   later run of `kolla-ceph-rgw`, `-a reconfigure` included. With `true`, the
+   role writes the password of the `ceph_rgw` user into Keystone on every run,
+   and Keystone revokes that user's tokens even when the password is unchanged.
+   RGW keeps using its cached token for S3 requests, so S3 clients
+   authenticating with Keystone EC2 credentials get `SignatureDoesNotMatch` until
+   the daemons restart. Swift requests are not affected.
+
+   On a cephadm deployment, restart the RGW service listed by `ceph orch ls rgw`:
+
+   ```bash
+   ceph orch ls rgw
+   ceph orch restart rgw.<service id>
+   ```
+
 4. Apply role `loadbalancer` to add the HAProxy backend and frontend.
 
    ```bash
