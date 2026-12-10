@@ -6,7 +6,11 @@ sidebar_label: cephx key validation
 
 `osism validate ceph-keys` checks the cephx keys of the Ceph cluster: that no
 rotation is left unfinished, that every copy of a key the deployment keeps holds the
-current key, and that every running instance uses it. It changes nothing.
+current key, and that every running instance uses it. It changes nothing, with one
+exception: like any `ceph` command on the manager, which runs as `client.admin`, its first
+`ceph` call commits a pending `client.admin` key that `osism apply cephclient` installed
+and nothing has used yet. The validator makes that call before it reads the keys, so it
+sees such a key committed.
 
 ```console
 osism validate ceph-keys
@@ -27,10 +31,10 @@ No entity has a pending key. A pending key is a new key that Ceph keeps next to 
 one until its first use commits it, so a pending key is a rotation that is not finished.
 Each one is named with what commits it: for the keys of the OpenStack services, putting
 the keyring files of the manager's checkout into the configuration repository and applying
-the services; for `client.admin`, `osism apply cephclient`; for the lockbox key of an
-encrypted OSD, the next start of that OSD. For a pending key of any other entity, find out
-what uses the entity, then commit the key with `ceph auth commit-pending <name>` or drop it
-with `ceph auth clear-pending <name>`.
+the services; for `client.admin`, the first `ceph` command after `osism apply cephclient`;
+for the lockbox key of an encrypted OSD, the next start of that OSD. For a pending key of
+any other entity, find out what uses the entity, then commit the key with
+`ceph auth commit-pending <name>` or drop it with `ceph auth clear-pending <name>`.
 
 ### old-key-type
 
