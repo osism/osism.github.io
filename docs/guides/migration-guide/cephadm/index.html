@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Migrate from Ceph-Ansible to Cephadm | OSISM – Sovereign Cloud Platform</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://osism.tech/img/docusaurus-social-card.jpg"><meta data-rh="true" name="twitter:image" content="https://osism.tech/img/docusaurus-social-card.jpg"><meta data-rh="true" property="og:url" content="https://osism.tech/docs/guides/migration-guide/cephadm/"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Migrate from Ceph-Ansible to Cephadm | OSISM – Sovereign Cloud Platform"><meta data-rh="true" name="description" content="The migration from ceph-ansible to cephadm is performed in place by adopting existing"><meta data-rh="true" property="og:description" content="The migration from ceph-ansible to cephadm is performed in place by adopting existing"><link data-rh="true" rel="icon" href="/img/favicon.png"><link data-rh="true" rel="canonical" href="https://osism.tech/docs/guides/migration-guide/cephadm/"><link data-rh="true" rel="alternate" href="https://osism.tech/docs/guides/migration-guide/cephadm/" hreflang="en"><link data-rh="true" rel="alternate" href="https://osism.tech/docs/guides/migration-guide/cephadm/" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Guides","item":"https://osism.tech/docs/guides/"},{"@type":"ListItem","position":2,"name":"Migration Guide","item":"https://osism.tech/docs/guides/migration-guide/"},{"@type":"ListItem","position":3,"name":"Cephadm","item":"https://osism.tech/docs/guides/migration-guide/cephadm/"}]}</script><link rel="stylesheet" href="/assets/css/styles.5a2c7df3.css">
-<script src="/assets/js/runtime~main.3945eaa4.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.d9231017.js" defer="defer"></script>
 <script src="/assets/js/main.c5b3f897.js" defer="defer"></script>
 </head>
 <body>
@@ -646,9 +646,10 @@ monitor node, <code>sudo head -1 /etc/ceph/ceph.conf</code> then prints
 <p>Recreate the manager containers this way rather than restarting the service. A
 restart removes the <code>ceph-ansible</code> container and creates the network of the other
 containers anew; they then lose their names on it and cannot reach each other
-(<code>osism</code> reports &quot;Error -3 connecting to redis&quot;). Wait until <code>docker ps</code> lists all
-manager containers as <code>healthy</code>, which takes a few minutes;
-<code>docker ps -a | grep ceph-ansible</code> then prints nothing.</p>
+(<code>osism</code> reports &quot;Error -3 connecting to redis&quot;). Wait until
+<code>docker compose --project-directory /opt/manager ps</code> lists every container as
+<code>healthy</code>, which takes a few minutes; <code>docker ps -a | grep ceph-ansible</code> then prints
+nothing.</p>
 <p>As after an <a class="" href="/docs/guides/upgrade-guide/manager">update of the manager</a>, recreating the
 containers discards the vault password held by the OSISM workers and the facts
 cache. Set them again before the next <code>osism apply</code>:</p>
