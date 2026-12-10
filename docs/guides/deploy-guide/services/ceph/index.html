@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Ceph | OSISM – Sovereign Cloud Platform</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://osism.tech/img/docusaurus-social-card.jpg"><meta data-rh="true" name="twitter:image" content="https://osism.tech/img/docusaurus-social-card.jpg"><meta data-rh="true" property="og:url" content="https://osism.tech/docs/guides/deploy-guide/services/ceph/"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Ceph | OSISM – Sovereign Cloud Platform"><meta data-rh="true" name="description" content="In OSISM it is also possible to integrate and use existing Ceph clusters. It"><meta data-rh="true" property="og:description" content="In OSISM it is also possible to integrate and use existing Ceph clusters. It"><link data-rh="true" rel="icon" href="/img/favicon.png"><link data-rh="true" rel="canonical" href="https://osism.tech/docs/guides/deploy-guide/services/ceph/"><link data-rh="true" rel="alternate" href="https://osism.tech/docs/guides/deploy-guide/services/ceph/" hreflang="en"><link data-rh="true" rel="alternate" href="https://osism.tech/docs/guides/deploy-guide/services/ceph/" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Guides","item":"https://osism.tech/docs/guides/"},{"@type":"ListItem","position":2,"name":"Deploy Guide","item":"https://osism.tech/docs/guides/deploy-guide/"},{"@type":"ListItem","position":3,"name":"Services","item":"https://osism.tech/docs/guides/deploy-guide/services/"},{"@type":"ListItem","position":4,"name":"Ceph","item":"https://osism.tech/docs/guides/deploy-guide/services/ceph/"}]}</script><link rel="stylesheet" href="/assets/css/styles.5a2c7df3.css">
-<script src="/assets/js/runtime~main.c27559e9.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.57a301bd.js" defer="defer"></script>
 <script src="/assets/js/main.afe77a39.js" defer="defer"></script>
 </head>
 <body>
@@ -160,6 +160,16 @@ If an initial deployment is performed and Ceph RGW is not added
 to an existing deployment run this step later after the OpenStack
 Keystone service has been deployed.</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">osism apply kolla-ceph-rgw</span><br></div></code></pre></div></div>
+<p>If <code>update_keystone_service_user_passwords</code> is <code>true</code>, the OSISM default up
+to OpenStack 2026.1, restart the RGW daemons after this step, and after every
+later run of <code>kolla-ceph-rgw</code>, <code>-a reconfigure</code> included. With <code>true</code>, the
+role writes the password of the <code>ceph_rgw</code> user into Keystone on every run,
+and Keystone revokes that user&#x27;s tokens even when the password is unchanged.
+RGW keeps using its cached token for S3 requests, so S3 clients
+authenticating with Keystone EC2 credentials get <code>SignatureDoesNotMatch</code> until
+the daemons restart. Swift requests are not affected.</p>
+<p>On a cephadm deployment, restart the RGW service listed by <code>ceph orch ls rgw</code>:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">ceph orch ls rgw</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">ceph orch restart rgw.&lt;service id&gt;</span><br></div></code></pre></div></div>
 </li>
 <li class="">
 <p>Apply role <code>loadbalancer</code> to add the HAProxy backend and frontend.</p>
