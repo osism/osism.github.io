@@ -1367,9 +1367,10 @@ right after Step 7; items 3 and 4 depend on the Ceph release, see item 3.
     Recreate the manager containers this way rather than restarting the service. A
     restart removes the `ceph-ansible` container and creates the network of the other
     containers anew; they then lose their names on it and cannot reach each other
-    (`osism` reports "Error -3 connecting to redis"). Wait until `docker ps` lists all
-    manager containers as `healthy`, which takes a few minutes;
-    `docker ps -a | grep ceph-ansible` then prints nothing.
+    (`osism` reports "Error -3 connecting to redis"). Wait until
+    `docker compose --project-directory /opt/manager ps` lists every container as
+    `healthy`, which takes a few minutes; `docker ps -a | grep ceph-ansible` then prints
+    nothing.
 
     As after an [update of the manager](../../upgrade-guide/manager.mdx), recreating the
     containers discards the vault password held by the OSISM workers and the facts
