@@ -81,6 +81,34 @@ import TabItem from '@theme/TabItem';
       osism apply rabbitmq-reset-state
       ```
 
+## Cinder volume stuck in `deleting`
+
+* Problem: A volume stays in status `deleting` and is never removed. Deleting it
+  again is refused:
+
+  ```console
+  Invalid volume: Volume status must be available or error or error_restoring or error_extending or error_managing and must not be migrating, attached, belong to a group, have snapshots, awaiting a transfer, or be disassociated from snapshots after volume transfer.
+  ```
+
+  One cause: the delete reached `cinder-volume` while the key-value store
+  (Valkey, or Redis with OSISM 10 and earlier) was not reachable, for example
+  during its upgrade. Cinder takes a lock there before it deletes a volume. When
+  that fails, `/var/log/kolla/cinder/cinder-volume.log` on the volume's host shows
+  `Exception during message handling: tooz.coordination.ToozConnectionError`,
+  and the volume stays in `deleting`. Cinder does not retry the delete, not even
+  when `cinder-volume` restarts.
+
+* Solution: Delete the volume again with `--force`. This needs the admin role.
+  `--force` skips the status check, so Cinder sends the delete to `cinder-volume`
+  once more, which also removes the volume's data from the storage backend.
+
+  ```bash
+  openstack --os-cloud admin volume delete --force VOLUME_ID
+  openstack --os-cloud admin volume show VOLUME_ID
+  ```
+
+  The second command reports that no volume was found once the delete is done.
+
 ## Redeploying compute node results in nova-compute service startup error
 
 * Problem: The `nova-compute` services is refusing to start because of `not our first startup on this host`
