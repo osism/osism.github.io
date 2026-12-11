@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Roadmap | OSISM – Sovereign Cloud Platform</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://osism.tech/img/docusaurus-social-card.jpg"><meta data-rh="true" name="twitter:image" content="https://osism.tech/img/docusaurus-social-card.jpg"><meta data-rh="true" property="og:url" content="https://osism.tech/docs/concepts/roadmap"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Roadmap | OSISM – Sovereign Cloud Platform"><meta data-rh="true" name="description" content="Last updated: December 2026"><meta data-rh="true" property="og:description" content="Last updated: December 2026"><link data-rh="true" rel="icon" href="/img/favicon.png"><link data-rh="true" rel="canonical" href="https://osism.tech/docs/concepts/roadmap"><link data-rh="true" rel="alternate" href="https://osism.tech/docs/concepts/roadmap" hreflang="en"><link data-rh="true" rel="alternate" href="https://osism.tech/docs/concepts/roadmap" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Concepts","item":"https://osism.tech/docs/concepts/"},{"@type":"ListItem","position":2,"name":"Roadmap","item":"https://osism.tech/docs/concepts/roadmap"}]}</script><link rel="stylesheet" href="/assets/css/styles.5a2c7df3.css">
-<script src="/assets/js/runtime~main.bc3a5bb0.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.a5628e52.js" defer="defer"></script>
 <script src="/assets/js/main.339df93c.js" defer="defer"></script>
 </head>
 <body>
@@ -28,20 +28,20 @@ following work is planned for it.</p>
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="openstack">OpenStack<a href="#openstack" class="hash-link" aria-label="Direct link to OpenStack" title="Direct link to OpenStack" translate="no">​</a></h4>
 <ul>
 <li class="">
-<p><strong>OpenStack 2027.1</strong></p>
+<p>OpenStack 2027.1</p>
 <p>OSISM 12 is based on OpenStack 2027.1, the next SLURP release after 2026.1.
 Following the <a class="" href="/docs/concepts/release-cadence">SLURP-only policy</a>, it is the only
 OpenStack release of OSISM 12.</p>
 </li>
 <li class="">
-<p><strong>Upgrade from OSISM 11</strong></p>
+<p>Upgrade from OSISM 11</p>
 <p>Running OSISM 11 environments with OpenStack 2026.1 can be upgraded to
 OSISM 12. Because both OpenStack releases are SLURP releases, the upgrade
 skips the non-SLURP release 2026.2 in between, so operators only need to
 upgrade once a year.</p>
 </li>
 <li class="">
-<p><strong>Manila in the test pipelines</strong></p>
+<p>Manila in the test pipelines</p>
 <p>Add <a class="" href="/docs/guides/configuration-guide/openstack/manila">Manila</a>, the
 OpenStack Shared File Systems service, to the OSISM test pipelines. OSISM
 can already deploy Manila, but it is not sufficiently tested today. Once it
@@ -52,7 +52,7 @@ OpenStack services.</p>
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="metalbox">MetalBox<a href="#metalbox" class="hash-link" aria-label="Direct link to MetalBox" title="Direct link to MetalBox" translate="no">​</a></h4>
 <ul>
 <li class="">
-<p><strong>Credential rotation for Ansible Vault secrets</strong></p>
+<p>Credential rotation for Ansible Vault secrets</p>
 <p>Add a way to rotate the credentials that the <a class="" href="/docs/concepts/metalbox">MetalBox</a> keeps
 in files encrypted with Ansible Vault. Today, changing them is a manual
 task. With a rotation, they can be changed regularly, or right away after a
@@ -65,21 +65,21 @@ automated and repeatable processes. This reduces the effort of running a
 cloud pod and the risk of mistakes during maintenance.</p>
 <ul>
 <li class="">
-<p><strong>Automated rollout of minor release upgrades</strong></p>
+<p>Automated rollout of minor release upgrades</p>
 <p>Automate the rollout of OSISM minor releases, which bring bug fixes and
 security updates and are still rolled out in a sequence of manual steps
 today. Operators can then apply minor releases faster and in a consistent
 way.</p>
 </li>
 <li class="">
-<p><strong>Automated credential rotation for OpenStack services</strong></p>
+<p>Automated credential rotation for OpenStack services</p>
 <p>Let operators rotate the credentials that OpenStack services use to access
 RabbitMQ, MariaDB and Valkey in an automated way with the OSISM CLI. This
 makes it easier to follow rotation policies, for example from security
 audits.</p>
 </li>
 <li class="">
-<p><strong>Coordinated maintenance and reboots of nodes</strong></p>
+<p>Coordinated maintenance and reboots of nodes</p>
 <p>Streamline the maintenance and reboots of compute and controller nodes, for
 example after kernel updates, which is a sequence of manual steps today.
 Before a compute node goes down, its instances are live-migrated to other
@@ -87,18 +87,18 @@ nodes; before a controller node goes down, service requests are rebalanced
 to the remaining controller nodes.</p>
 </li>
 <li class="">
-<p><strong>Automated evacuation and recovery from failed nodes</strong></p>
+<p>Automated evacuation and recovery from failed nodes</p>
 <p>Detect failed compute nodes and evacuate and recover their instances on
 healthy nodes automatically. Today, the instances on a failed node are
 unavailable until an operator evacuates them by hand.</p>
 </li>
 <li class="">
-<p><strong>Scheduled Cinder volume backups</strong></p>
+<p>Scheduled Cinder volume backups</p>
 <p>Create backups of Cinder volumes on a schedule, so regular backups no longer
 depend on users or operators starting them by hand.</p>
 </li>
 <li class="">
-<p><strong>MariaDB backup and restore automation</strong></p>
+<p>MariaDB backup and restore automation</p>
 <p>Extend the existing automation for the MariaDB backup and restore process,
 including the test coverage in the OSISM testing pipelines. The goal is to
 add the option for an automated upload and verification of backups, as
@@ -110,7 +110,7 @@ well as download and restore mechanisms via the OSISM CLI.</p>
 on how the cloud is used, both for billing and for operating the cloud.</p>
 <ul>
 <li class="">
-<p><strong>Tally</strong></p>
+<p>Tally</p>
 <p>Stabilize a first version of <a href="https://github.com/B42Labs/tally" target="_blank" rel="noopener noreferrer" class="">Tally</a>,
 which is currently under development, and ship it with OSISM 12 as an
 optional component. Tally collects usage data from OpenStack, meters it in
@@ -120,14 +120,14 @@ workflows can use the resulting statements, so operators no longer need
 their own solution to bill the usage of their cloud.</p>
 </li>
 <li class="">
-<p><strong>Grafana dashboards for Ceilometer</strong></p>
+<p>Grafana dashboards for Ceilometer</p>
 <p>Ship example Grafana dashboards with useful metrics from
 <a class="" href="/docs/guides/configuration-guide/openstack/ceilometer">Ceilometer</a>, whose
 metrics Prometheus already collects. They give operators a starting point
 for their own dashboards.</p>
 </li>
 <li class="">
-<p><strong>Runtime validation</strong></p>
+<p>Runtime validation</p>
 <p>Add more checks to the OSISM tooling that verify that an environment is
 fully functional after an upgrade or a change has been applied, so problems
 are found right away and not by the users of the cloud.</p>
@@ -136,18 +136,18 @@ are found right away and not by the users of the cloud.</p>
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="operating-system-and-dependencies">Operating system and dependencies<a href="#operating-system-and-dependencies" class="hash-link" aria-label="Direct link to Operating system and dependencies" title="Direct link to Operating system and dependencies" translate="no">​</a></h4>
 <ul>
 <li class="">
-<p><strong>Ubuntu 26.04</strong></p>
+<p>Ubuntu 26.04</p>
 <p>Support Ubuntu 26.04 LTS, including the upgrade of existing nodes from
 Ubuntu 24.04. This keeps OSISM on a current LTS release with long security
 support.</p>
 </li>
 <li class="">
-<p><strong>Debian for evaluation</strong></p>
+<p>Debian for evaluation</p>
 <p>Add Debian support for evaluation, meant for testing and gathering
 experience, not for production use.</p>
 </li>
 <li class="">
-<p><strong>Updated dependencies</strong></p>
+<p>Updated dependencies</p>
 <p>Update Docker, Ansible, Python, NetBox and FRR to current versions, to stay
 within the support windows of these projects and to make use of their bug
 fixes and new features.</p>
@@ -156,13 +156,13 @@ fixes and new features.</p>
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="hardening">Hardening<a href="#hardening" class="hash-link" aria-label="Direct link to Hardening" title="Direct link to Hardening" translate="no">​</a></h4>
 <ul>
 <li class="">
-<p><strong>CIS hardening</strong></p>
+<p>CIS hardening</p>
 <p>Support hardening the nodes of a cloud pod according to the benchmarks of
 the Center for Internet Security (CIS). This helps operators meet security
 requirements and pass audits.</p>
 </li>
 <li class="">
-<p><strong>Signed artifacts</strong></p>
+<p>Signed artifacts</p>
 <p>Make better use of the signatures of the artifacts that OSISM deploys, and
 build interfaces that make it easier for operators to check these
 signatures.</p>
@@ -171,7 +171,7 @@ signatures.</p>
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="certification">Certification<a href="#certification" class="hash-link" aria-label="Direct link to Certification" title="Direct link to Certification" translate="no">​</a></h4>
 <ul>
 <li class="">
-<p><strong>SCS-compatible IaaS certification</strong></p>
+<p>SCS-compatible IaaS certification</p>
 <p>Automate collecting the data needed for the <a href="https://docs.scs.community/standards/" target="_blank" rel="noopener noreferrer" class="">SCS-compatible
 IaaS</a> certification of a cloud pod,
 and cleaning up the resources created for it afterwards. This makes it
@@ -184,13 +184,13 @@ certification up to date.</p>
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="documentation">Documentation<a href="#documentation" class="hash-link" aria-label="Direct link to Documentation" title="Direct link to Documentation" translate="no">​</a></h4>
 <ul>
 <li class="">
-<p><strong>SBOM and supply chain transparency</strong></p>
+<p>SBOM and supply chain transparency</p>
 <p>Document the software bill of materials (SBOM) of the OSISM framework and
 how its artifacts are built, so operators can see what a cloud pod is made
 of and where its parts come from.</p>
 </li>
 <li class="">
-<p><strong>Hardening concept for cloud pods</strong></p>
+<p>Hardening concept for cloud pods</p>
 <p>Write a concept that describes how to harden a cloud pod as a whole,
 building on the hardening work for OSISM 12.</p>
 </li>
@@ -198,12 +198,12 @@ building on the hardening work for OSISM 12.</p>
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="ai-support">AI support<a href="#ai-support" class="hash-link" aria-label="Direct link to AI support" title="Direct link to AI support" translate="no">​</a></h4>
 <ul>
 <li class="">
-<p><strong>OSISM API</strong></p>
+<p>OSISM API</p>
 <p>Build an API that gives access to the functions of OSISM, so they can be
 used by other tools and not only through the OSISM CLI.</p>
 </li>
 <li class="">
-<p><strong>OSISM MCP server</strong></p>
+<p>OSISM MCP server</p>
 <p>Build a Model Context Protocol (MCP) server on top of the OSISM API. It
 allows AI assistants to work with an OSISM environment, for example to
 answer questions about its state or to help with operational tasks.</p>
@@ -212,12 +212,12 @@ answer questions about its state or to help with operational tasks.</p>
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="testing">Testing<a href="#testing" class="hash-link" aria-label="Direct link to Testing" title="Direct link to Testing" translate="no">​</a></h4>
 <ul>
 <li class="">
-<p><strong>Virtual MetalBox testbed</strong></p>
+<p>Virtual MetalBox testbed</p>
 <p>Extend the OSISM Testbed to include functional testing for the MetalBox
 and its components.</p>
 </li>
 <li class="">
-<p><strong>Revise hardware testbed</strong></p>
+<p>Revise hardware testbed</p>
 <p>Revise the hardware testbed to provide better test coverage for the
 installation and lifecycle management in environments with strict network
 segmentation as well as air-gapped scenarios.</p>
