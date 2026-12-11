@@ -174,8 +174,37 @@ are at the same commit by the time step 3 runs.
     ./run.sh manager
     ```
 
-    * This recreates the manager containers. The notes on `run.sh` in step 2 apply here
-      as well.
+    * This recreates the manager containers whose image or configuration changed. The
+      others, for example `redis` and `mariadb` when their versions did not change, are
+      only restarted. The notes on `run.sh` in step 2 apply here as well.
+    * `run.sh` does not read the inventory (`inventory/`). It passes files from
+      `environments/` as extra variables, including `environments/manager/configuration.yml`.
+      A parameter of the manager service that is set only in the inventory, for example
+      `docker_registry` or `docker_network_mtu`, is applied by `osism apply manager` but
+      not by `run.sh manager`, which uses the default instead. Set such parameters in
+      `environments/manager/configuration.yml`, so that both paths render the same
+      configuration.
+
+    :::warning Changes to the manager network
+
+    If the definition of the manager's Docker network changes, for example its MTU
+    (`docker_network_mtu`), its subnet (`manager_network`) or IPv6
+    (`manager_network_enable_ipv6`), Docker Compose recreates the network. Affected
+    Docker Compose releases then reconnect the containers they only restart without
+    their service names ([docker/compose#14584](https://github.com/docker/compose/issues/14584)).
+    The other manager containers can no longer reach them: the logs show errors such as
+    `Error -3 connecting to redis:6379`, and the task
+    `Wait for an healthy manager service` fails. Running `up` or restarting the service
+    again does not help. Recreate all manager containers on the manager node:
+
+    ```bash
+    docker compose --project-directory /opt/manager up -d --force-recreate
+    ```
+
+    The same applies to the network of any other service deployed with Docker Compose,
+    whenever its definition changes between two runs of `osism apply`.
+
+    :::
 
 
 4. Make the Ansible vault password known again. This and the remaining steps use the
