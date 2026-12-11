@@ -71,6 +71,16 @@ sidebar_position: 30
    Redis instance, starts Valkey alongside it, replicates the data across, fails
    over to Valkey, and then removes the Redis containers and their data volume.
 
+   :::note
+
+   While Valkey takes over from Redis, the key-value store is unreachable for a
+   short time. Services that take locks there, such as Cinder, fail requests that
+   need a lock in that moment. A volume deleted then can stay in status
+   `deleting`. After the upgrade, remove such a volume as described in
+   [Cinder volume stuck in `deleting`](../troubleshooting-guide/openstack.mdx#cinder-volume-stuck-in-deleting).
+
+   :::
+
    When upgrading to OSISM 10 or earlier, both releases run Redis and nothing
    migrates:
 
