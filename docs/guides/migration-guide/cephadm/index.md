@@ -104,6 +104,14 @@ dedicated key after the upgrade to OSISM 11 is a separate procedure.
           -----END RSA PRIVATE KEY-----
         ```
 
+        :::warning The `|` is mandatory
+        Without the `|` after `ceph_ssh_private_key:`, YAML reads the indented key
+        lines as a continuation of the first line, and the whole key arrives as a
+        single line. The file still parses, so the mistake is only caught by the
+        check in step 4, which fails with
+        `Load key "/opt/ansible/secrets/id_rsa.ceph": error in libcrypto`.
+        :::
+
     * The public key, the content of `id_rsa.ceph.pub`, as `ceph_public_key` in
       `environments/configuration.yml`:
 
