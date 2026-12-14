@@ -59,6 +59,32 @@ sidebar_position: 30
 
    :::
 
+   :::warning Check that Redis runs on every node before upgrading to OSISM 11
+
+   The Valkey upgrade decides on each node by itself whether to migrate: it
+   migrates only where the `redis` container is running. On a node where
+   `redis` is stopped but `redis_sentinel` still runs, it skips the migration
+   and starts Valkey on the default ports, where `redis_sentinel` still holds
+   port 26379. The upgrade then fails with
+   `The following valkey containers are missing or not running: valkey_sentinel`.
+
+   Before the upgrade, check on every control node that both containers are up:
+
+   ```bash
+   docker ps -a --filter name=redis --format '{{.Names}} {{.Status}}'
+   ```
+
+   If `redis` is not running, find the cause in
+   `/var/log/kolla/redis/redis.log`, fix it (for a broken append-only file, see
+   [Redis/Valkey: "Bad file format reading the append only file..."](../troubleshooting-guide/openstack.mdx#redisvalkey-bad-file-format-reading-the-append-only-file)),
+   and start it with
+   `sudo systemctl start kolla-redis-container.service`. Run the check again
+   and continue only when both containers are up on every node. If the upgrade has
+   already failed this way, see
+   [Valkey upgrade: `valkey_sentinel` does not start](../troubleshooting-guide/openstack.mdx#valkey-upgrade-valkey_sentinel-does-not-start).
+
+   :::
+
    When upgrading to OSISM 11 or later:
 
    ```bash
