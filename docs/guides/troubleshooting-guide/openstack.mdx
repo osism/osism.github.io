@@ -109,6 +109,69 @@ import TabItem from '@theme/TabItem';
 
   The second command reports that no volume was found once the delete is done.
 
+## Valkey upgrade: `valkey_sentinel` does not start
+
+* Problem: The upgrade from Redis to Valkey (OSISM 10 to OSISM 11) with
+  `osism apply -a upgrade valkey` fails on some nodes with:
+
+  ```console
+  The following valkey containers are missing or not running: valkey_sentinel
+  ```
+
+  On such a node, `/var/log/kolla/valkey/valkey-sentinel.log` shows:
+
+  ```console
+  Could not create server TCP listening socket 192.168.16.11:26379: bind: Address already in use
+  ```
+
+  The port is still held by `redis_sentinel`: the migration from Redis did not
+  run on this node. The upgrade migrates only on nodes where it finds a running
+  `redis` container. This happens, for example, when `redis` was stopped while
+  `redis_sentinel` kept running. The node then still has `redis_sentinel`, the
+  stopped `redis` container and the `redis` volume.
+
+* Solution: Free the port on the affected nodes and run the upgrade again.
+
+  1. Check that Valkey took over on the other nodes. On one of them, ask its
+     Sentinel, with `ADDRESS` being that node's internal API address:
+
+     ```bash
+     docker exec valkey_sentinel valkey-cli -h ADDRESS -p 26379 sentinel get-master-addr-by-name kolla
+     docker exec valkey_sentinel valkey-cli -h ADDRESS -p 26379 sentinel replicas kolla
+     ```
+
+     The first command must name one of the other nodes and port 6379. The
+     second must list the remaining other nodes on port 6379 with flags
+     `slave` and `master-link-status` `ok`. A disconnected entry on port 6380
+     is left over from the migration's temporary port and can be ignored. On
+     the other nodes, `docker ps -a --filter name=redis` must list nothing. If
+     a check fails, stop here: the data may still be held only by Redis.
+
+  2. On each affected node, remove the Redis containers and their systemd
+     units, but keep the `redis` volume for now:
+
+     ```bash
+     sudo systemctl stop kolla-redis_sentinel-container.service kolla-redis-container.service
+     sudo docker rm redis_sentinel redis
+     sudo rm /etc/systemd/system/kolla-redis_sentinel-container.service /etc/systemd/system/kolla-redis-container.service
+     sudo systemctl daemon-reload
+     ```
+
+  3. Run the upgrade again on the manager node:
+
+     ```bash
+     osism apply -a upgrade valkey
+     ```
+
+  4. Repeat the checks from step 1. All nodes, the formerly affected ones
+     included, must now show up as master or as a replica with
+     `master-link-status` `ok`. Then remove the `redis` volume on each
+     affected node:
+
+     ```bash
+     sudo docker volume rm redis
+     ```
+
 ## Redeploying compute node results in nova-compute service startup error
 
 * Problem: The `nova-compute` services is refusing to start because of `not our first startup on this host`
