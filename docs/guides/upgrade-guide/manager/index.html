@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Manager | OSISM – Sovereign Cloud Platform</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://osism.tech/img/docusaurus-social-card.jpg"><meta data-rh="true" name="twitter:image" content="https://osism.tech/img/docusaurus-social-card.jpg"><meta data-rh="true" property="og:url" content="https://osism.tech/docs/guides/upgrade-guide/manager"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Manager | OSISM – Sovereign Cloud Platform"><meta data-rh="true" name="description" content="Always read the release notes first to learn what has changed and what"><meta data-rh="true" property="og:description" content="Always read the release notes first to learn what has changed and what"><link data-rh="true" rel="icon" href="/img/favicon.png"><link data-rh="true" rel="canonical" href="https://osism.tech/docs/guides/upgrade-guide/manager"><link data-rh="true" rel="alternate" href="https://osism.tech/docs/guides/upgrade-guide/manager" hreflang="en"><link data-rh="true" rel="alternate" href="https://osism.tech/docs/guides/upgrade-guide/manager" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Guides","item":"https://osism.tech/docs/guides/"},{"@type":"ListItem","position":2,"name":"Upgrade Guide","item":"https://osism.tech/docs/guides/upgrade-guide/"},{"@type":"ListItem","position":3,"name":"Manager","item":"https://osism.tech/docs/guides/upgrade-guide/manager"}]}</script><link rel="stylesheet" href="/assets/css/styles.5a2c7df3.css">
-<script src="/assets/js/runtime~main.5f581f47.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.29296c78.js" defer="defer"></script>
 <script src="/assets/js/main.339df93c.js" defer="defer"></script>
 </head>
 <body>
@@ -141,9 +141,27 @@ Without the parameter the command will upgrade all managers in a single
 run.</p></div></div>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">./run.sh manager</span><br></div></code></pre></div></div>
 <ul>
-<li class="">This recreates the manager containers. The notes on <code>run.sh</code> in step 2 apply here
-as well.</li>
+<li class="">This recreates the manager containers whose image or configuration changed. The
+others, for example <code>redis</code> and <code>mariadb</code> when their versions did not change, are
+only restarted. The notes on <code>run.sh</code> in step 2 apply here as well.</li>
+<li class=""><code>run.sh</code> does not read the inventory (<code>inventory/</code>). It passes files from
+<code>environments/</code> as extra variables, including <code>environments/manager/configuration.yml</code>.
+A parameter of the manager service that is set only in the inventory, for example
+<code>docker_registry</code> or <code>docker_network_mtu</code>, is applied by <code>osism apply manager</code> but
+not by <code>run.sh manager</code>, which uses the default instead. Set such parameters in
+<code>environments/manager/configuration.yml</code>, so that both paths render the same
+configuration.</li>
 </ul>
+<div class="theme-admonition theme-admonition-warning admonition_xJq3 alert alert--warning"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8.893 1.5c-.183-.31-.52-.5-.887-.5s-.703.19-.886.5L.138 13.499a.98.98 0 0 0 0 1.001c.193.31.53.501.886.501h13.964c.367 0 .704-.19.877-.5a1.03 1.03 0 0 0 .01-1.002L8.893 1.5zm.133 11.497H6.987v-2.003h2.039v2.003zm0-3.004H6.987V5.987h2.039v4.006z"></path></svg></span>Changes to the manager network</div><div class="admonitionContent_BuS1"><p>If the definition of the manager&#x27;s Docker network changes, for example its MTU
+(<code>docker_network_mtu</code>), its subnet (<code>manager_network</code>) or IPv6
+(<code>manager_network_enable_ipv6</code>), Docker Compose recreates the network. Affected
+Docker Compose releases then reconnect the containers they only restart without
+their service names (<a href="https://github.com/docker/compose/issues/14584" target="_blank" rel="noopener noreferrer" class="">docker/compose#14584</a>).
+The other manager containers can no longer reach them: the logs show errors such as
+<code>Error -3 connecting to redis:6379</code>, and the task
+<code>Wait for an healthy manager service</code> fails. Running <code>up</code> or restarting the service
+again does not help. Recreate all manager containers on the manager node:</p><div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">docker compose --project-directory /opt/manager up -d --force-recreate</span><br></div></code></pre></div></div><p>The same applies to the network of any other service deployed with Docker Compose,
+whenever its definition changes between two runs of <code>osism apply</code>.</p></div></div>
 </li>
 <li class="">
 <p>Make the Ansible vault password known again. This and the remaining steps use the
