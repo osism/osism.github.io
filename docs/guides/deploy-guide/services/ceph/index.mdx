@@ -197,7 +197,11 @@ OSD devices must be completed. The steps that are required for this can be found
    environments/kolla/files/overlays/cinder/cinder-volume/ceph.client.cinder.keyring
    environments/kolla/files/overlays/manila/ceph.client.manila.keyring
    environments/kolla/files/overlays/glance/ceph.client.glance.keyring
+   environments/kolla/files/overlays/glance/ceph.client.cinder.keyring
    ```
+
+   The keyring `overlays/glance/ceph.client.cinder.keyring` is only used with
+   `glance_cinder_store_ceph_keyrings`, see [Cinder](../../../configuration-guide/openstack/cinder.md#creating-images-from-volumes-with-image_upload_use_cinder_backend-ceph).
 
    If the `osism apply copy-ceph-keys` fails because the keys are not found in the `/share`
    directory, this can be ignored. The keys of the predefined keys (e.g. for Manila) were
