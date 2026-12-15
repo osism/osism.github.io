@@ -70,6 +70,21 @@ single service tag, `neutron_server_tag` from `neutron_tag` or `nova_api_tag` fr
 example. Overriding such a service tag therefore applies to all images of that service, and the `*_image`
 parameter of each of them has to be overridden as well.
 
+The reverse also happens. From 2025.2 on, the `neutron_rpc_server`, `neutron_periodic_worker` and
+`neutron_ovn_maintenance_worker` containers run the `neutron-server` image: their `*_image` parameters
+follow `neutron_server_image`. Depending on the OSISM release, their `*_tag` parameters follow
+`neutron_tag` (see the next section for how to look this up). Overriding `neutron_server_image` then
+moves them to the `kolla` namespace with a release tag that does not exist there. Setting their `*_tag`
+parameters to the rolling tag as well is correct for every OSISM release:
+
+```yaml title="environments/kolla/images.yml"
+neutron_server_image: "registry.osism.tech/kolla/neutron-server"
+neutron_server_tag: "2025.2"
+neutron_rpc_server_tag: "2025.2"
+neutron_periodic_worker_tag: "2025.2"
+neutron_ovn_maintenance_worker_tag: "2025.2"
+```
+
 ### Image parameters and tags of a specific OSISM version
 
 The [002-images-kolla.yml](https://github.com/osism/defaults/blob/main/all/002-images-kolla.yml) file
