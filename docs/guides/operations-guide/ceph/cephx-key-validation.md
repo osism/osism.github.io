@@ -88,5 +88,29 @@ A restart of the `nova_libvirt` container without a key change makes the check n
 instances that started before it, although they hold the current key; it never misses an
 instance that holds the old key. Without compute nodes, the check is skipped.
 
+### glance-copies
+
+On every Glance API node (inventory group `glance-api`), the copy of the `client.cinder`
+keyring that Glance's cinder store uses: the host file
+`/etc/kolla/glance-api/ceph/ceph.client.cinder.keyring` and the copy inside the
+`glance_api` container (`/etc/ceph`). With `glance_cinder_store_ceph_keyrings` set, both
+hold the key in force next. A node whose host file is missing or holds another key fails
+by name with `osism apply glance`; a stale copy in the container fails with the advice to
+restart `glance_api`. A node with neither the host file nor a `glance_api` container is
+skipped if another node passes, because it may be inactive: with the file store on a local
+volume, Glance API runs on the first node only. Verify that this is intended. If no node
+passes, such a node fails. The setting is read from the play's variables, otherwise from
+`environments/kolla/configuration.yml` of the checkout; without either, it counts as off.
+The check assumes the default cluster and user names (`ceph.client.cinder.keyring`); with
+a custom `ceph_cluster` or `ceph_cinder_user` it reports the copy as missing.
+
+Without the setting neither copy is expected. Kolla never removes the host file, so a copy
+that is left behind is named, with whether it holds the key in force next: it is a
+credential that `glance-api` does not need, see [Turning it off
+again](../../configuration-guide/openstack/cinder.md#turning-it-off-again). If the site
+still uses the workaround with a `client.cinder` entry in `glance_ceph_backends`, move it
+to the setting. Without Glance API nodes the check is skipped, and with the setting set it
+fails.
+
 A monitor or compute node that cannot be reached fails its part of the checks; the other
 nodes are still checked.

@@ -113,7 +113,8 @@ openstack --os-cloud admin volume service list
 ```
 
 `client.glance` belongs to `glance`, `client.cinder` and `client.nova` to `cinder` and
-`nova`, `client.cinder-backup` to the `cinder-backup` volume service, `client.gnocchi` to
+`nova` (`client.cinder` to `glance` as well, where `glance_cinder_store_ceph_keyrings` is
+used), `client.cinder-backup` to the `cinder-backup` volume service, `client.gnocchi` to
 `gnocchi` and `client.manila` to `manila`. Delete the keys of services that are not
 listed:
 
@@ -179,15 +180,15 @@ every check has to pass.
 
 ## 4. Keys of the OpenStack services and client.admin
 
-| Key                    | Applied with                                  | Keyring files in the configuration repository                                                                                                                                                                                                 |
-|:-----------------------|:----------------------------------------------|:----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `client.glance`        | `osism apply glance`                          | `environments/kolla/files/overlays/glance/ceph.client.glance.keyring`                                                                                                                                                                         |
-| `client.cinder-backup` | `osism apply cinder`                          | `environments/kolla/files/overlays/cinder/cinder-backup/ceph.client.cinder-backup.keyring`                                                                                                                                                    |
-| `client.gnocchi`       | `osism apply gnocchi`                         | `environments/kolla/files/overlays/gnocchi/ceph.client.gnocchi.keyring`                                                                                                                                                                       |
-| `client.manila`        | `osism apply manila`                          | `environments/kolla/files/overlays/manila/ceph.client.manila.keyring`                                                                                                                                                                         |
-| `client.admin`         | `osism apply cephclient`                      | `environments/infrastructure/files/ceph/ceph.client.admin.keyring`                                                                                                                                                                            |
-| `client.cinder`        | `osism apply cinder`, then `osism apply nova` | `environments/kolla/files/overlays/cinder/cinder-volume/ceph.client.cinder.keyring`, `environments/kolla/files/overlays/cinder/cinder-backup/ceph.client.cinder.keyring`, `environments/kolla/files/overlays/nova/ceph.client.cinder.keyring` |
-| `client.nova`          | `osism apply cinder`, then `osism apply nova` | `environments/kolla/files/overlays/nova/ceph.client.nova.keyring`                                                                                                                                                                             |
+| Key                    | Applied with                                                             | Keyring files in the configuration repository                                                                                                                                                                                                                                                                                                                                     |
+|:-----------------------|:-------------------------------------------------------------------------|:----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `client.glance`        | `osism apply glance`                                                     | `environments/kolla/files/overlays/glance/ceph.client.glance.keyring`                                                                                                                                                                                                                                                                                                             |
+| `client.cinder-backup` | `osism apply cinder`                                                     | `environments/kolla/files/overlays/cinder/cinder-backup/ceph.client.cinder-backup.keyring`                                                                                                                                                                                                                                                                                        |
+| `client.gnocchi`       | `osism apply gnocchi`                                                    | `environments/kolla/files/overlays/gnocchi/ceph.client.gnocchi.keyring`                                                                                                                                                                                                                                                                                                           |
+| `client.manila`        | `osism apply manila`                                                     | `environments/kolla/files/overlays/manila/ceph.client.manila.keyring`                                                                                                                                                                                                                                                                                                             |
+| `client.admin`         | `osism apply cephclient`                                                 | `environments/infrastructure/files/ceph/ceph.client.admin.keyring`                                                                                                                                                                                                                                                                                                                |
+| `client.cinder`        | `osism apply cinder`, then `osism apply glance`, then `osism apply nova` | `environments/kolla/files/overlays/cinder/cinder-volume/ceph.client.cinder.keyring`, `environments/kolla/files/overlays/cinder/cinder-backup/ceph.client.cinder.keyring`, `environments/kolla/files/overlays/nova/ceph.client.cinder.keyring`, `environments/kolla/files/overlays/glance/ceph.client.cinder.keyring` (used only where `glance_cinder_store_ceph_keyrings` is set) |
+| `client.nova`          | `osism apply cinder`, then `osism apply glance`, then `osism apply nova` | `environments/kolla/files/overlays/nova/ceph.client.nova.keyring`                                                                                                                                                                                                                                                                                                                 |
 
 A key your site added itself to `openstack_keys` (with `openstack_keys_extra`) is rotated
 the same way, as a group of its own, if `ceph_custom_keys` gives its keyring a place in the
@@ -256,13 +257,19 @@ applies, by live migration: a migrated instance starts with the new key.
 2. Put the keyring files into the configuration repository and run
    `osism apply configuration`, as in section 4.
 
-3. Apply both services directly after each other; in between, Nova cannot open new
+3. Apply the services directly after each other; in between, Nova cannot open new
    connections with `client.cinder`:
 
     ```console
     osism apply cinder
+    osism apply glance
     osism apply nova
     ```
+
+    `osism apply glance` updates the copy of `client.cinder` that Glance holds when
+    `glance_cinder_store_ceph_keyrings` is set (see
+    [Cinder](../../configuration-guide/openstack/cinder.md)); without the setting it
+    changes nothing.
 
 4. Directly after, live-migrate every running instance, for each compute node:
 
