@@ -122,11 +122,11 @@ class Snippets(unittest.TestCase):
         self.assertIn("`glance_tag` is overridden without any of the image parameters it governs", errors[1])
 
     def test_the_corrected_snippet_passes(self):
-        self.assertEqual(self.errors('glance_tag: "2025.1"  # or "2025.2"',
+        self.assertEqual(self.errors('glance_api_tag: "2025.1"  # or "2025.2"',
                                      'glance_api_image: "registry.osism.tech/kolla/glance-api"'), [])
 
     def test_wrong_image_name_for_an_existing_parameter(self):
-        errors = self.errors('glance_tag: "2025.1"', 'glance_api_image: "registry.osism.tech/kolla/glance"')
+        errors = self.errors('glance_api_tag: "2025.1"', 'glance_api_image: "registry.osism.tech/kolla/glance"')
         self.assertEqual(len(errors), 1)
         self.assertIn("`<registry>/kolla/glance-api`", errors[0])
 
@@ -170,12 +170,37 @@ class Snippets(unittest.TestCase):
         errors = self.errors('glance_api_image: "registry.osism.tech/kolla/glance-api"')
         self.assertIn("set without its tag", errors[0])
 
-    def test_sidecar_image_may_be_left_out(self):
-        self.assertEqual(self.errors('keystone_tag: "2025.1"', 'keystone_image: "registry.osism.tech/kolla/keystone"'), [])
+    def test_a_service_tag_needs_every_image_it_governs(self):
+        # OSSA-2026-038 as published: glance_tag also sets the tag of glance-tls-proxy
+        errors = self.errors('glance_tag: "2025.1"', 'glance_api_image: "registry.osism.tech/kolla/glance-api"')
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("`glance_tag` also sets the tag of `glance_tls_proxy_image`", errors[0])
+        self.assertIn("(glance_api_tag)", errors[0], "the error names the narrower tag to override")
+        # the review's case: neutron_tag also sets the tag of every other Neutron image
+        errors = self.errors('neutron_server_image: "registry.osism.tech/kolla/neutron-server"', 'neutron_tag: "2026.1"')
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("`neutron_openvswitch_agent_image`", errors[0])
+        self.assertNotIn("neutron_rpc_server_image", errors[0], "followers move with neutron_server_image")
+
+    def test_a_complete_service_override_passes(self):
+        self.assertEqual(self.errors('keystone_tag: "2025.1"', 'keystone_image: "registry.osism.tech/kolla/keystone"',
+                                     'keystone_fernet_image: "registry.osism.tech/kolla/keystone-fernet"',
+                                     'keystone_ssh_image: "registry.osism.tech/kolla/keystone-ssh"'), [])
 
     def test_keystone_image_is_pulled_with_keystone_service_tag(self):
         self.assertEqual(self.errors('keystone_service_tag: "2025.1"',
                                      'keystone_image: "registry.osism.tech/kolla/keystone"'), [])
+        errors = self.errors('keystone_tag: "2025.1"', 'keystone_image: "registry.osism.tech/kolla/keystone"')
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("`keystone_fernet_image`, `keystone_ssh_image`", errors[0])
+        self.assertIn("(keystone_service_tag)", errors[0])
+
+    def test_an_overridden_tag_in_between_takes_the_image(self):
+        # neutron_server_tag, not neutron_tag, sets the server's tag; neutron_tag still governs the agent
+        self.assertEqual(self.errors(*SNIPPET_1518_FIXED,
+                                     'neutron_tag: "2026.1"',
+                                     'neutron_openvswitch_agent_image: "registry.osism.tech/kolla/neutron-openvswitch-agent"'),
+                         [])
 
     def test_untitled_blocks_are_checked_for_names_but_not_for_pairing(self):
         self.assertEqual(self.errors('keystone_tag: "2024.2"', title=False), [])
@@ -228,7 +253,7 @@ class CommandLine(unittest.TestCase):
             defaults = Path(tmp) / "defaults.yml"
             defaults.write_text(DEFAULTS)
             good, bad = Path(tmp) / "good.md", Path(tmp) / "bad.md"
-            good.write_text(advisory('glance_tag: "2025.1"', 'glance_api_image: "registry.osism.tech/kolla/glance-api"'))
+            good.write_text(advisory('glance_api_tag: "2025.1"', 'glance_api_image: "registry.osism.tech/kolla/glance-api"'))
             bad.write_text(advisory('glance_tag: "2025.1"', 'glance_image: "registry.osism.tech/kolla/glance"'))
             self.assertEqual(self.run_main("--defaults-file", str(defaults), str(good))[0], 0)
             status, output = self.run_main("--defaults-file", str(defaults), str(good), str(bad))

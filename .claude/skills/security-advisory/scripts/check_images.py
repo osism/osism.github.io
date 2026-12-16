@@ -16,8 +16,11 @@ differently from ``main``.
   * the image name must be the one the parameter has there (``kolla/glance-api``, not
     ``kolla/glance``) and must use the rolling ``kolla`` namespace
   * in a block titled ``environments/kolla/images.yml`` (the form of the template) a tag override
-    needs the image parameters it governs, and an image parameter needs its tag: the rolling tags
+    needs every image parameter it governs, and an image parameter needs its tag: the rolling tags
     only exist in the rolling namespace and the pinned tags only in ``kolla/release/<version>``.
+    A tag governs an image when the image's own tag follows it and no tag in between is
+    overridden. ``glance_tag`` with only ``glance_api_image`` is rejected, because
+    ``glance_tls_proxy_tag`` follows ``glance_tag`` too; ``glance_api_tag`` is the tag to override.
     Untitled blocks are exempt, older advisories show the tag-only form first and explain it.
   * in such a block, an image parameter that follows an overridden one
     (``neutron_rpc_server_image: "{{ neutron_server_image }}"``) moves to the rolling namespace
@@ -167,10 +170,21 @@ def check_snippet(values: dict[str, str], parameters: dict, pairing: bool = True
     for name in values if pairing else ():
         if name not in tags:
             continue
-        governed = [image for image in images if name in tag_chain(own_tag(image, tags), tags)]
-        if governed and not any(p in values for image in governed for p in image_chain(image, follows)):
+        # the images this override sets the tag of: the first overridden tag in their chain
+        governed = [image for image in images
+                    if next((t for t in tag_chain(own_tag(image, tags), tags) if t in values), None) == name]
+        staying = sorted(image for image in governed if not any(p in values for p in image_chain(image, follows)))
+        if not staying:
+            continue
+        if len(staying) == len(governed):
             errors.append(f"`{name}` is overridden without any of the image parameters it governs "
-                          f"({', '.join(sorted(governed))}): the tag alone points at an image that does not exist")
+                          f"({', '.join(staying)}): the tag alone points at an image that does not exist")
+        else:
+            errors.append(f"`{name}` also sets the tag of {', '.join(f'`{i}`' for i in staying)}, whose image stays "
+                          "in the release namespace, where the rolling tag does not exist: override the tag of each "
+                          f"moved image instead of `{name}` "
+                          f"({', '.join(sorted(own_tag(i, tags) for i in governed if i not in staying))}), "
+                          "or override those images as well")
     for follower in sorted(follows) if pairing else ():
         if follower in values:
             continue
