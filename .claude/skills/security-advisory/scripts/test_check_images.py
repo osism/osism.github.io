@@ -3,6 +3,10 @@
 
 The reference case is PR #1086: an advisory shipped `glance_image: "registry.osism.tech/kolla/glance"`,
 a parameter and an image that do not exist (`glance_api_image`, `kolla/glance-api`).
+
+The second one is osism/issues#1518: OSSA-2026-050 overrode `neutron_server_image` and
+`neutron_server_tag`, which also moved the neutron workers, whose image follows
+`neutron_server_image` while their tag follows `neutron_tag`, to `kolla/neutron-server:<release tag>`.
 """
 
 from __future__ import annotations
@@ -39,18 +43,29 @@ glance_tls_proxy_tag: "{{ glance_tag }}"
 keystone_tag: "{{ kolla_keystone_version|default(kolla_image_version) }}"
 keystone_image: "{{ docker_image_url }}keystone"
 keystone_service_tag: "{{ keystone_tag }}"
+keystone_fernet_image: "{{ docker_image_url }}keystone-fernet"
+keystone_fernet_tag: "{{ keystone_tag }}"
+keystone_ssh_image: "{{ docker_image_url }}keystone-ssh"
+keystone_ssh_tag: "{{ keystone_tag }}"
 keystone_httpd_image: "{{ docker_image_url }}httpd"
-keystone_httpd_tag: "{{ keystone_tag }}"
+keystone_httpd_tag: "{{ kolla_httpd_version|default(kolla_image_version) }}"
 
 ##############################
 # role: neutron
 
 neutron_tag: "{{ kolla_neutron_version|default(kolla_image_version) }}"
+neutron_openvswitch_agent_image: "{{ docker_image_url }}neutron-openvswitch-agent"
+neutron_openvswitch_agent_tag: "{{ neutron_tag }}"
 neutron_server_image: "{{ docker_image_url }}neutron-server"
 neutron_server_tag: "{{ neutron_tag }}"
 neutron_rpc_server_image: "{{ neutron_server_image }}"
-neutron_rpc_server_tag: "{{ neutron_server_tag }}"
+neutron_rpc_server_tag: "{{ neutron_tag }}"
+neutron_periodic_worker_image: "{{ neutron_server_image }}"
+neutron_periodic_worker_tag: "{{ neutron_tag }}"
 """
+
+SNIPPET_1518 = ('neutron_server_tag: "2026.1"', 'neutron_server_image: "registry.osism.tech/kolla/neutron-server"')
+SNIPPET_1518_FIXED = SNIPPET_1518 + ('neutron_rpc_server_tag: "2026.1"', 'neutron_periodic_worker_tag: "2026.1"')
 
 PARAMETERS = check_images.load_image_parameters(DEFAULTS)
 
@@ -67,10 +82,20 @@ class DefaultsFile(unittest.TestCase):
         self.assertEqual(PARAMETERS["images"]["neutron_rpc_server_image"], "neutron-server")
         self.assertNotIn("glance_image", PARAMETERS["images"])
 
+    def test_image_following(self):
+        self.assertEqual(PARAMETERS["follows"], {"neutron_rpc_server_image": "neutron_server_image",
+                                                 "neutron_periodic_worker_image": "neutron_server_image"})
+        self.assertEqual(check_images.image_chain("neutron_rpc_server_image", PARAMETERS["follows"]),
+                         ["neutron_rpc_server_image", "neutron_server_image"])
+
+    def test_own_tag(self):
+        self.assertEqual(check_images.own_tag("keystone_image", PARAMETERS["tags"]), "keystone_service_tag")
+        self.assertEqual(check_images.own_tag("glance_api_image", PARAMETERS["tags"]), "glance_api_tag")
+
     def test_tag_inheritance(self):
         self.assertEqual(check_images.tag_chain("glance_api_tag", PARAMETERS["tags"]), ["glance_api_tag", "glance_tag"])
         self.assertEqual(check_images.tag_chain("neutron_rpc_server_tag", PARAMETERS["tags"]),
-                         ["neutron_rpc_server_tag", "neutron_server_tag", "neutron_tag"])
+                         ["neutron_rpc_server_tag", "neutron_tag"])
         self.assertEqual(check_images.tag_chain("glance_tag", PARAMETERS["tags"]), ["glance_tag"])
 
 
@@ -106,6 +131,9 @@ class Snippets(unittest.TestCase):
                                      'neutron_rpc_server_image: "mirror.example.org/kolla/neutron-server"',
                                      'neutron_rpc_server_tag: "2025.1"'), [])
 
+    def test_the_corrected_snippet_of_issue_1518_passes(self):
+        self.assertEqual(self.errors(*SNIPPET_1518_FIXED), [])
+
     def test_unknown_tag_parameter(self):
         errors = self.errors('glance_registry_tag: "2025.1"')
         self.assertIn("`glance_registry_tag` is not a tag parameter", errors[0])
@@ -119,6 +147,10 @@ class Snippets(unittest.TestCase):
 
     def test_sidecar_image_may_be_left_out(self):
         self.assertEqual(self.errors('keystone_tag: "2025.1"', 'keystone_image: "registry.osism.tech/kolla/keystone"'), [])
+
+    def test_keystone_image_is_pulled_with_keystone_service_tag(self):
+        self.assertEqual(self.errors('keystone_service_tag: "2025.1"',
+                                     'keystone_image: "registry.osism.tech/kolla/keystone"'), [])
 
     def test_untitled_blocks_are_checked_for_names_but_not_for_pairing(self):
         self.assertEqual(self.errors('keystone_tag: "2024.2"', title=False), [])

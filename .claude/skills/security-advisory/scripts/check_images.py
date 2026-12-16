@@ -35,6 +35,11 @@ DEFAULTS_URL = "https://raw.githubusercontent.com/osism/defaults/main/all/002-im
 DEFAULTS_PAGE = "https://github.com/osism/defaults/blob/main/all/002-images-kolla.yml"
 SNIPPET_TITLE = "environments/kolla/images.yml"
 
+# Images whose tag parameter is not named after them. kolla-ansible stable/2025.1 to stable/2026.1:
+# keystone_image_full: "{{ keystone_image }}:{{ keystone_service_tag }}"; keystone_tag is the
+# service tag that keystone_service_tag, keystone_fernet_tag and keystone_ssh_tag follow.
+IMAGE_TAG = {"keystone_image": "keystone_service_tag"}
+
 RE_PARAMETER = re.compile(r"^([a-z0-9_]+_(?:image|tag)):\s*(.*?)\s*$")
 RE_BLOCK = re.compile(r"^(?P<indent>[ \t]*)```ya?ml(?P<info>[^\n]*)\n(?P<body>.*?)^(?P=indent)```", re.MULTILINE | re.DOTALL)
 
@@ -49,7 +54,8 @@ def scalar(value: str) -> str:
 
 
 def load_image_parameters(text: str) -> dict:
-    """{'images': {parameter: image name}, 'tags': {parameter: governing tag parameter or None}}."""
+    """{'images': {parameter: image name}, 'tags': {parameter: governing tag parameter or None},
+    'follows': {image parameter: the image parameter it is set to, if any}}."""
     raw = {m.group(1): scalar(m.group(2)) for line in text.splitlines() if (m := RE_PARAMETER.match(line))}
 
     def reference(value: str) -> str | None:
@@ -68,7 +74,24 @@ def load_image_parameters(text: str) -> dict:
             images[name] = m.group(1)
     tags = {name: (reference(value) if reference(value) in raw else None)
             for name, value in raw.items() if name.endswith("_tag")}
-    return {"images": images, "tags": tags}
+    follows = {name: reference(value) for name, value in raw.items()
+               if name.endswith("_image") and reference(value) in images}
+    return {"images": images, "tags": tags, "follows": follows}
+
+
+def image_chain(parameter: str, follows: dict) -> list[str]:
+    """An image parameter and the image parameters it follows: neutron_rpc_server_image → neutron_server_image."""
+    chain = []
+    while parameter and parameter not in chain:
+        chain.append(parameter)
+        parameter = follows.get(parameter)
+    return chain
+
+
+def own_tag(image: str, tags: dict) -> str:
+    """The tag parameter an image parameter is pulled with: keystone_image → keystone_service_tag."""
+    mapped = IMAGE_TAG.get(image)
+    return mapped if mapped in tags else image[:-len("_image")] + "_tag"
 
 
 def tag_chain(parameter: str, tags: dict) -> list[str]:
@@ -104,6 +127,7 @@ def suggestions(parameter: str, known: list[str]) -> str:
 
 def check_snippet(values: dict[str, str], parameters: dict, pairing: bool = True) -> list[str]:
     images, tags = parameters["images"], parameters["tags"]
+    follows = parameters.get("follows", {})
     errors = []
     for name, value in values.items():
         if name.endswith("_image"):
@@ -112,16 +136,16 @@ def check_snippet(values: dict[str, str], parameters: dict, pairing: bool = True
                 continue
             if not re.fullmatch(rf"[^/\s]+/kolla/{re.escape(images[name])}", value):
                 errors.append(f"`{name}` must point at the rolling image `<registry>/kolla/{images[name]}`, not `{value}`")
-            if pairing and not any(tag in values for tag in tag_chain(name[:-len("_image")] + "_tag", tags)):
-                errors.append(f"`{name}` is set without its tag (`{name[:-len('_image')]}_tag` or the tag it inherits "
+            if pairing and not any(tag in values for tag in tag_chain(own_tag(name, tags), tags)):
+                errors.append(f"`{name}` is set without its tag (`{own_tag(name, tags)}` or the tag it inherits "
                               "from): the pinned release tag does not exist in the rolling namespace")
         elif name not in tags:
             errors.append(f"`{name}` is not a tag parameter of osism/defaults{suggestions(name, list(tags))}")
     for name in values if pairing else ():
         if name not in tags:
             continue
-        governed = [image for image in images if name in tag_chain(image[:-len("_image")] + "_tag", tags)]
-        if governed and not any(image in values for image in governed):
+        governed = [image for image in images if name in tag_chain(own_tag(image, tags), tags)]
+        if governed and not any(p in values for image in governed for p in image_chain(image, follows)):
             errors.append(f"`{name}` is overridden without any of the image parameters it governs "
                           f"({', '.join(sorted(governed))}): the tag alone points at an image that does not exist")
     return errors
