@@ -64,6 +64,11 @@ neutron_periodic_worker_image: "{{ neutron_server_image }}"
 neutron_periodic_worker_tag: "{{ neutron_tag }}"
 """
 
+# the same excerpt as a defaults version would look if the workers' tags followed the server's
+DEFAULTS_WORKERS_FOLLOW_SERVER = DEFAULTS.replace(
+    'neutron_rpc_server_tag: "{{ neutron_tag }}"', 'neutron_rpc_server_tag: "{{ neutron_server_tag }}"').replace(
+    'neutron_periodic_worker_tag: "{{ neutron_tag }}"', 'neutron_periodic_worker_tag: "{{ neutron_server_tag }}"')
+
 SNIPPET_1518 = ('neutron_server_tag: "2026.1"', 'neutron_server_image: "registry.osism.tech/kolla/neutron-server"')
 SNIPPET_1518_FIXED = SNIPPET_1518 + ('neutron_rpc_server_tag: "2026.1"', 'neutron_periodic_worker_tag: "2026.1"')
 
@@ -129,10 +134,26 @@ class Snippets(unittest.TestCase):
         self.assertEqual(self.errors('neutron_server_tag: "2025.1"',
                                      'neutron_server_image: "mirror.example.org/kolla/neutron-server"',
                                      'neutron_rpc_server_image: "mirror.example.org/kolla/neutron-server"',
-                                     'neutron_rpc_server_tag: "2025.1"'), [])
+                                     'neutron_rpc_server_tag: "2025.1"',
+                                     'neutron_periodic_worker_tag: "2025.1"'), [])
+
+    def test_the_snippet_of_issue_1518_is_rejected(self):
+        errors = self.errors(*SNIPPET_1518)
+        self.assertEqual(len(errors), 2, errors)
+        self.assertIn("`neutron_server_image` also moves `neutron_periodic_worker_image`", errors[0])
+        self.assertIn("set `neutron_periodic_worker_tag` as well", errors[0])
+        self.assertIn("`neutron_rpc_server_image`", errors[1])
+        self.assertIn("`neutron_tag`", errors[1], "the error names the tag the follower really uses")
 
     def test_the_corrected_snippet_of_issue_1518_passes(self):
         self.assertEqual(self.errors(*SNIPPET_1518_FIXED), [])
+
+    def test_a_follower_whose_tag_follows_an_overridden_tag_passes(self):
+        params = check_images.load_image_parameters(DEFAULTS_WORKERS_FOLLOW_SERVER)
+        self.assertEqual(check_images.check_advisory(advisory(*SNIPPET_1518), params), [])
+
+    def test_untitled_blocks_are_not_checked_for_followers(self):
+        self.assertEqual(self.errors(*SNIPPET_1518, title=False), [])
 
     def test_unknown_tag_parameter(self):
         errors = self.errors('glance_registry_tag: "2025.1"')
