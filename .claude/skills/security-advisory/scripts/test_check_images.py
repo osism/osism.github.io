@@ -69,6 +69,10 @@ DEFAULTS_WORKERS_FOLLOW_SERVER = DEFAULTS.replace(
     'neutron_rpc_server_tag: "{{ neutron_tag }}"', 'neutron_rpc_server_tag: "{{ neutron_server_tag }}"').replace(
     'neutron_periodic_worker_tag: "{{ neutron_tag }}"', 'neutron_periodic_worker_tag: "{{ neutron_server_tag }}"')
 
+# an older defaults version without the workers
+DEFAULTS_NO_WORKERS = "\n".join(line for line in DEFAULTS.splitlines()
+                                 if not line.startswith(("neutron_rpc_server", "neutron_periodic_worker"))) + "\n"
+
 SNIPPET_1518 = ('neutron_server_tag: "2026.1"', 'neutron_server_image: "registry.osism.tech/kolla/neutron-server"')
 SNIPPET_1518_FIXED = SNIPPET_1518 + ('neutron_rpc_server_tag: "2026.1"', 'neutron_periodic_worker_tag: "2026.1"')
 
@@ -182,6 +186,36 @@ class Snippets(unittest.TestCase):
         self.assertEqual(check_images.snippets(text), [])
 
 
+class SeveralDefaultsVersions(unittest.TestCase):
+    """The snippet must work against the defaults of every release it covers, not only main."""
+
+    def test_an_older_version_still_needs_the_worker_tags(self):
+        versions = [("main", check_images.load_image_parameters(DEFAULTS_WORKERS_FOLLOW_SERVER)),
+                    ("11.0.2: v0.20261019.0", PARAMETERS)]
+        errors = check_images.check_advisory(advisory(*SNIPPET_1518), versions)
+        self.assertEqual(len(errors), 2, errors)
+        self.assertTrue(all(e.endswith("[11.0.2: v0.20261019.0]") for e in errors), errors)
+        self.assertEqual(check_images.check_advisory(advisory(*SNIPPET_1518_FIXED), versions), [])
+
+    def test_a_parameter_only_newer_versions_define_is_not_unknown(self):
+        versions = [("main", PARAMETERS), ("10.3.0: v0.20260712.0", check_images.load_image_parameters(DEFAULTS_NO_WORKERS))]
+        self.assertEqual(check_images.check_advisory(advisory(*SNIPPET_1518_FIXED), versions), [])
+        errors = check_images.check_advisory(advisory('neutron_rpc_server_tag: "2026.1"', 'glance_registry_tag: "x"',
+                                                      title=False), versions)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("`glance_registry_tag` is not a tag parameter", errors[0])
+        self.assertNotIn("[", errors[0], "an error of every version carries no version label")
+
+    def test_release_resolves_its_defaults_tag(self):
+        base = "---\nmanager_version: 11.0.2\ndefaults_version: v0.20261019.0\ngenerics_version: v0.20261019.0\n"
+        with mock.patch.object(check_images, "fetch", return_value=base) as fetch:
+            self.assertEqual(check_images.defaults_ref("11.0.2"), "v0.20261019.0")
+        fetch.assert_called_once_with("https://raw.githubusercontent.com/osism/release/main/11.0.2/base.yml")
+        with mock.patch.object(check_images, "fetch", return_value="---\nmanager_version: x\n"):
+            with self.assertRaises(OSError):
+                check_images.defaults_ref("x")
+
+
 class CommandLine(unittest.TestCase):
     def run_main(self, *argv: str) -> tuple[int, str]:
         out = io.StringIO()
@@ -200,6 +234,12 @@ class CommandLine(unittest.TestCase):
             status, output = self.run_main("--defaults-file", str(defaults), str(good), str(bad))
             self.assertEqual(status, 1)
             self.assertIn("glance_image", output)
+            old = Path(tmp) / "old.yml"
+            old.write_text(DEFAULTS_NO_WORKERS)
+            fixed = Path(tmp) / "fixed.md"
+            fixed.write_text(advisory(*SNIPPET_1518_FIXED))
+            status, output = self.run_main("--defaults-file", str(defaults), "--defaults-file", str(old), str(fixed))
+            self.assertEqual(status, 0, output)
 
     def test_unverified_is_not_valid(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -213,6 +253,7 @@ class CommandLine(unittest.TestCase):
             self.assertEqual(self.run_main("--defaults-file", str(empty), str(page))[0], 2)
             with mock.patch.object(check_images.urllib.request, "urlopen", side_effect=OSError("offline")):
                 self.assertEqual(self.run_main(str(page))[0], 2)
+                self.assertEqual(self.run_main("--release", "11.0.2", str(page))[0], 2)
 
 
 if __name__ == "__main__":

@@ -148,10 +148,13 @@ Supporting files: [reference/style.md](reference/style.md) (content and wording 
 - No `{{` placeholder left; headings and their order match the template; the Date is the OSSA
   date; every CVE, bug and review from the dossier appears in References; PR numbers, commit shas,
   version numbers and dates match the dossier.
-- Run `python3 ${CLAUDE_SKILL_DIR}/scripts/check_images.py <advisory>`: it compares every `*_image`
-  and `*_tag` line of the page with osism/defaults `all/002-images-kolla.yml` (parameter exists,
-  image name matches, tag and image parameters come together, images that follow an overridden
-  image get their tag too). Exit status 1 → fix the snippet from
+- Run `python3 ${CLAUDE_SKILL_DIR}/scripts/check_images.py --release <X.Y.Z> … <advisory>`, with one
+  `--release` for the newest release of every OSISM line the page names as affected (e.g.
+  `--release 10.3.0 --release 11.0.2`). It compares every `*_image` and `*_tag` line of the page
+  with osism/defaults `all/002-images-kolla.yml` on `main` and at the tag each release pins
+  (parameter exists, image name matches, tag and image parameters come together, images that
+  follow an overridden image get their tag too). A deployment resolves the snippet against the
+  defaults of its own release, so `main` alone is not enough. Exit status 1 → fix the snippet from
   dossier section 9; exit status 2 → nothing was verified, compare the snippet with the file
   manually and say so in the report.
 - Run `npx --no-install markdownlint-cli2` and `npx --no-install markdown-table-formatter --check`
