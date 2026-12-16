@@ -14,6 +14,12 @@ all/002-images-kolla.yml of osism/defaults, the file that defines the image para
     needs the image parameters it governs, and an image parameter needs its tag: the rolling tags
     only exist in the rolling namespace and the pinned tags only in ``kolla/release/<version>``.
     Untitled blocks are exempt, older advisories show the tag-only form first and explain it.
+  * in such a block, an image parameter that follows an overridden one
+    (``neutron_rpc_server_image: "{{ neutron_server_image }}"``) moves to the rolling namespace
+    with it, so its tag must be overridden as well, unless its tag already follows an overridden
+    tag. ``neutron_rpc_server_tag`` follows ``neutron_tag``, not ``neutron_server_tag``, so
+    overriding only ``neutron_server_image`` and ``neutron_server_tag`` pulls
+    ``kolla/neutron-server:<release tag>``, which does not exist (osism/issues#1518).
 
 Exit status: 0 all snippets are valid, 1 at least one error, 2 the defaults file could not be
 loaded — then nothing was verified, which is not the same as valid.
@@ -148,6 +154,20 @@ def check_snippet(values: dict[str, str], parameters: dict, pairing: bool = True
         if governed and not any(p in values for image in governed for p in image_chain(image, follows)):
             errors.append(f"`{name}` is overridden without any of the image parameters it governs "
                           f"({', '.join(sorted(governed))}): the tag alone points at an image that does not exist")
+    for follower in sorted(follows) if pairing else ():
+        if follower in values:
+            continue
+        source = next((p for p in image_chain(follower, follows)[1:] if p in values), None)
+        if source is None:
+            continue
+        tag = own_tag(follower, tags)
+        chain = tag_chain(tag, tags)
+        if any(t in values for t in chain):
+            continue
+        errors.append(f"`{source}` also moves `{follower}` to the rolling namespace (it is set to "
+                      f"`{{{{ {follows[follower]} }}}}`), but its tag follows "
+                      f"{' → '.join(f'`{t}`' for t in chain[1:]) or 'no overridden tag'}, the release tag, "
+                      f"which does not exist there: set `{tag}` as well")
     return errors
 
 

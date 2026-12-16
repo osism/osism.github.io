@@ -150,7 +150,8 @@ Supporting files: [reference/style.md](reference/style.md) (content and wording 
   version numbers and dates match the dossier.
 - Run `python3 ${CLAUDE_SKILL_DIR}/scripts/check_images.py <advisory>`: it compares every `*_image`
   and `*_tag` line of the page with osism/defaults `all/002-images-kolla.yml` (parameter exists,
-  image name matches, tag and image parameters come together). Exit status 1 → fix the snippet from
+  image name matches, tag and image parameters come together, images that follow an overridden
+  image get their tag too). Exit status 1 → fix the snippet from
   dossier section 9; exit status 2 → nothing was verified, compare the snippet with the file
   manually and say so in the report.
 - Run `npx --no-install markdownlint-cli2` and `npx --no-install markdown-table-formatter --check`
