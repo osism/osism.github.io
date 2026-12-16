@@ -2,9 +2,14 @@
 """Check the image override snippets of security advisories against osism/defaults.
 
   python3 check_images.py docs/appendix/security/ossa-*.md
+  python3 check_images.py --release 10.3.0 --release 11.0.2 docs/appendix/security/ossa-2026-050.md
 
 Every ``*_image`` / ``*_tag`` line in the YAML code blocks of an advisory is compared with
-all/002-images-kolla.yml of osism/defaults, the file that defines the image parameters:
+all/002-images-kolla.yml of osism/defaults, the file that defines the image parameters. That
+file is read from ``main`` and, for every ``--release``, from the osism/defaults tag that the
+release pins (``defaults_version`` in osism/release ``<release>/base.yml``): a deployment on an
+older release resolves the snippet against its own defaults, which may wire the parameters
+differently from ``main``.
 
   * every ``*_image`` / ``*_tag`` parameter must exist there — ``glance_image`` does not, the
     parameter is ``glance_api_image``; names are never derived by analogy with another service
@@ -20,6 +25,9 @@ all/002-images-kolla.yml of osism/defaults, the file that defines the image para
     tag. ``neutron_rpc_server_tag`` follows ``neutron_tag``, not ``neutron_server_tag``, so
     overriding only ``neutron_server_image`` and ``neutron_server_tag`` pulls
     ``kolla/neutron-server:<release tag>``, which does not exist (osism/issues#1518).
+
+A parameter is reported as unknown only if none of the checked defaults versions defines it:
+an override for a container that only newer releases run does no harm on older ones.
 
 Exit status: 0 all snippets are valid, 1 at least one error, 2 the defaults file could not be
 loaded — then nothing was verified, which is not the same as valid.
@@ -37,7 +45,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-DEFAULTS_URL = "https://raw.githubusercontent.com/osism/defaults/main/all/002-images-kolla.yml"
+DEFAULTS_URL = "https://raw.githubusercontent.com/osism/defaults/{ref}/all/002-images-kolla.yml"
+RELEASE_URL = "https://raw.githubusercontent.com/osism/release/main/{release}/base.yml"
 DEFAULTS_PAGE = "https://github.com/osism/defaults/blob/main/all/002-images-kolla.yml"
 SNIPPET_TITLE = "environments/kolla/images.yml"
 
@@ -131,9 +140,17 @@ def suggestions(parameter: str, known: list[str]) -> str:
     return f" — defined there: {', '.join(close)}" if close else ""
 
 
-def check_snippet(values: dict[str, str], parameters: dict, pairing: bool = True) -> list[str]:
+def check_snippet(values: dict[str, str], parameters: dict, pairing: bool = True,
+                  known_elsewhere: frozenset = frozenset()) -> list[str]:
+    """Errors of one snippet against one defaults version.
+
+    `known_elsewhere`: parameters another checked defaults version defines. Such a parameter
+    is not reported as unknown here, and not checked further against this version.
+    """
     images, tags = parameters["images"], parameters["tags"]
     follows = parameters.get("follows", {})
+    values = {name: value for name, value in values.items()
+              if name in images or name in tags or name not in known_elsewhere}
     errors = []
     for name, value in values.items():
         if name.endswith("_image"):
@@ -171,36 +188,76 @@ def check_snippet(values: dict[str, str], parameters: dict, pairing: bool = True
     return errors
 
 
-def check_advisory(markdown: str, parameters: dict) -> list[str]:
-    return [f"line {line}: {error}" for line, values, titled in snippets(markdown)
-            for error in check_snippet(values, parameters, pairing=titled)]
+def check_advisory(markdown: str, parameters: dict | list[tuple[str, dict]]) -> list[str]:
+    """Errors of every snippet; `parameters` is one defaults version or a list of (label, version).
+
+    With several versions an error is labelled with the version it comes from, and an error that
+    every version reports is reported once, unlabelled.
+    """
+    versions = parameters if isinstance(parameters, list) else [("", parameters)]
+    defined = [set(p["images"]) | set(p["tags"]) for _, p in versions]
+    errors = []
+    for line, values, titled in snippets(markdown):
+        found: dict[str, list[str]] = {}
+        for (label, params), own in zip(versions, defined):
+            elsewhere = frozenset(set().union(*defined) - own)
+            for error in check_snippet(values, params, pairing=titled, known_elsewhere=elsewhere):
+                found.setdefault(error, []).append(label)
+        for error, labels in found.items():
+            scope = "" if len(labels) == len(versions) else f" [{', '.join(labels)}]"
+            errors.append(f"line {line}: {error}{scope}")
+    return errors
+
+
+def fetch(url: str) -> str:
+    with urllib.request.urlopen(urllib.request.Request(url), timeout=30) as resp:
+        return resp.read().decode("utf-8")
+
+
+def defaults_ref(release: str) -> str:
+    """The osism/defaults tag an OSISM release pins (`defaults_version` in its base.yml)."""
+    for line in fetch(RELEASE_URL.format(release=release)).splitlines():
+        if m := re.match(r"^defaults_version:\s*(.+?)\s*$", line):
+            return scalar(m.group(1))
+    raise OSError(f"no defaults_version in {RELEASE_URL.format(release=release)}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("advisories", nargs="+", type=Path, help="advisory Markdown files")
-    parser.add_argument("--defaults-file", type=Path, default=None,
-                        help=f"local copy of all/002-images-kolla.yml (default: fetch {DEFAULTS_URL})")
+    parser.add_argument("--defaults-file", type=Path, action="append", default=[],
+                        help="local copy of all/002-images-kolla.yml, repeatable; replaces the fetched "
+                             "main and --release versions")
+    parser.add_argument("--release", action="append", default=[],
+                        help="OSISM release the advisory covers (e.g. 11.0.2), repeatable: also check "
+                             "against the osism/defaults tag it pins")
     args = parser.parse_args()
 
+    versions: list[tuple[str, dict]] = []
     try:
         if args.defaults_file:
-            text = args.defaults_file.read_text()
+            sources = [(str(path), path.read_text) for path in args.defaults_file]
         else:
-            with urllib.request.urlopen(urllib.request.Request(DEFAULTS_URL), timeout=30) as resp:
-                text = resp.read().decode("utf-8")
+            sources = [("main", lambda: fetch(DEFAULTS_URL.format(ref="main")))]
+            for release in args.release:
+                ref = defaults_ref(release)
+                sources.append((f"{release}: {ref}", lambda ref=ref: fetch(DEFAULTS_URL.format(ref=ref))))
+        for label, read in sources:
+            parameters = load_image_parameters(read())
+            if not parameters["images"]:
+                print(f"error: no image parameters found in the defaults file {label} — NOTHING was verified "
+                      f"({DEFAULTS_PAGE})", file=sys.stderr)
+                return 2
+            versions.append((label, parameters))
     except (OSError, urllib.error.URLError) as err:
         print(f"error: cannot load the image parameters ({err}) — NOTHING was verified", file=sys.stderr)
         return 2
-    parameters = load_image_parameters(text)
-    if not parameters["images"]:
-        print(f"error: no image parameters found in the defaults file — NOTHING was verified ({DEFAULTS_PAGE})", file=sys.stderr)
-        return 2
+    print(f"defaults: {', '.join(label for label, _ in versions)}")
 
     failed = False
     for path in args.advisories:
         markdown = path.read_text()
-        errors = check_advisory(markdown, parameters)
+        errors = check_advisory(markdown, versions if len(versions) > 1 else versions[0][1])
         failed = failed or bool(errors)
         for error in errors:
             print(f"{path}: {error}")
