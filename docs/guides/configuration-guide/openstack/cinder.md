@@ -82,12 +82,15 @@ Without the key, every image with `stores=cinder` becomes unreadable. List these
 
 ```bash
 for image in $(openstack image list --all -f value -c ID); do
-    stores=$(openstack image show ${image} -f value -c stores)
-    case ",${stores// /}," in *,cinder,*) echo "${image} ${stores}" ;; esac
+    stores=$(openstack image show ${image} -f json -c properties | jq -r '.properties.stores')
+    case ",${stores}," in
+        *,cinder,*) echo "${image} ${stores}" ;;
+        ,, | ,null,) echo "${image} unknown" ;;
+    esac
 done
 ```
 
-The loop looks at the `stores` field of each image only, and makes one request per image, so it can be slow on a large catalogue.
+The loop looks at the `stores` property of each image only, and makes one request per image, so it can be slow on a large catalogue. Check images listed as `unknown` by hand: their stores could not be read.
 
 Kolla does not remove the key when the setting is disabled. After the decision, remove the flag, then delete the keyring on every Glance API node and restart the container (disabling the flag alone does not restart it):
 
