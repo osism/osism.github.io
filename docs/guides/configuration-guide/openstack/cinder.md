@@ -61,7 +61,7 @@ Create an image from a raw volume and look at it. Within about a minute, `stores
 
 ```bash
 openstack image show <image>
-openstack image save --file /tmp/image.raw <image>
+openstack image save <image> > /dev/null
 ```
 
 On every Glance API node, the keyring is in the container:
