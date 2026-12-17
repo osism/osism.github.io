@@ -72,18 +72,22 @@ with the image of that release.
     ```
 
     The image is `ceph-daemon` with the `tentacle` version, from the registry the cluster
-    already uses, for example `registry.osism.tech/osism/ceph-daemon:20.2.5-r2`.
+    already uses, for example `registry.osism.tech/osism/ceph-daemon:20.2.5-r5`.
     `ceph config dump | grep container_image` shows the registry; it may show the current
     image by digest (`…/ceph-daemon@sha256:…`), so take only the registry and path from
     it.
 
     ```console
-    CEPH_IMAGE=registry.osism.tech/osism/ceph-daemon:20.2.5-r2
+    CEPH_IMAGE=registry.osism.tech/osism/ceph-daemon:20.2.5-r5
     ceph orch upgrade check --image ${CEPH_IMAGE}
     ```
 
     The check lists every daemon under `needs_update` and shows the target version
     (`ceph version 20.2.5 … tentacle (stable)` for the example image).
+
+    Use `20.2.5-r5` or later. Earlier Tentacle images rotate the keys of the OSD and MDS
+    daemons in a separate pass after the upgrade. It takes about two minutes per OSD, can
+    stop OSDs on two hosts at once, and the upgrade can end before every key is rotated.
 
 3. Start the upgrade, in the same shell as step 2 (the command uses `CEPH_IMAGE`), and
    follow it:
@@ -97,22 +101,20 @@ with the image of that release.
     The upgrade is done when `ceph orch upgrade status` no longer reports it in progress. A
     Tentacle manager prints "There are no upgrades in progress currently."; a Reef or Squid
     manager prints the status as JSON, with `"in_progress": false`. On an upgrade from
-    Reef, the managers already run Tentacle by then. On a test cluster with 27 daemons the
-    upgrade took about 35 minutes. While it runs:
+    Reef, the managers already run Tentacle by then. On a test cluster with 27 daemons, nine of
+    them OSDs, the upgrade took about 14 minutes. While it runs:
 
     * cephadm mutes the `AUTH_INSECURE_*` health checks.
-    * cephadm upgrades the OSDs of one host together. PGs peer, and a few can be inactive
-      for up to a minute ("Reduced data availability").
+    * cephadm rotates the cephx keys of the monitor, manager, OSD and MDS daemons. The
+      monitors and managers get theirs after the last monitor is upgraded; the active
+      manager hands over to a standby for it.
+    * cephadm upgrades the OSDs of one host together and gives each its new key in the same
+      step, so each OSD restarts once. PGs peer, and some can be inactive for up to a
+      minute ("Reduced data availability").
     * `all OSDs are running tentacle or later but require_osd_release < tentacle` shows
       for a moment, until cephadm sets the new release.
-    * After the last daemon has the new version, cephadm rotates the cephx keys of the
-      monitor, manager, OSD and MDS daemons and redeploys them. The progress counter
-      runs down again during this phase (for example from 27/27 to 19/27), and
-      `ceph orch upgrade status` keeps saying "upgrading rgw daemons" throughout.
-    * The OSDs restart again for their new keys, two at a time: each time `ceph -s`
-      shows 2 OSDs down and one or two PGs inactive for a few seconds.
-    * Each time cephadm upgrades or redeploys the MDS daemons, the cluster log shows
-      `MDS_ALL_DOWN` as an error that clears within a fraction of a second.
+    * While cephadm upgrades the MDS daemons, the cluster log shows `MDS_ALL_DOWN` as an error
+      that clears within a fraction of a second.
     * When the upgrade finishes, cephadm sets the new service ticket type and lifts its
       mutes. If the monitors have not applied the change by then, the cluster reports
       `HEALTH_ERR` for `AUTH_INSECURE_SERVICE_TICKETS` for a few seconds; it clears on its
@@ -142,6 +144,15 @@ with the image of that release.
     still allowing that type (`AUTH_INSECURE_KEYS_ALLOWED`, `AUTH_INSECURE_KEYS_CREATABLE`,
     `AUTH_INSECURE_ROTATING_SERVICE_KEY_TYPE`). The cluster works with these warnings;
     step 7 clears them.
+
+    `AUTH_INSECURE_SERVICE_KEY_TYPE` must not be listed. It names daemons that still have a
+    key of the old type, which an upgrade with an image before `20.2.5-r5` can leave behind.
+    Upgrade to `20.2.5-r5` or later, starting with step 2: cephadm gives the OSD and MDS
+    daemons it names a new key when it upgrades them. Starting an upgrade to the image the
+    daemons already run does not help, because `20.2.5-r5` rotates these keys only while it
+    upgrades the daemon. Do not rotate a daemon key by hand with `ceph auth rotate`: the
+    daemon keeps the old key and cannot log in after its next restart. Step 7 has to wait
+    until the check is gone.
 
     After an upgrade from Reef, remove `mon_mds_skip_sanity`. cephadm on Reef sets it on
     the monitors when an upgrade starts and removes it when the upgrade is done; from
