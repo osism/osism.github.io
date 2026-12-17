@@ -39,3 +39,4 @@ handling of security-related information.
 | [OSSA-2026-039](ossa-2026-039.md) | HAProxy configuration injection leading to RCE        | OpenStack Octavia            |
 | [OSSA-2026-045](ossa-2026-045.md) | Cross-project information disclosure in Messages API  | OpenStack Cinder             |
 | [OSSA-2026-050](ossa-2026-050.md) | Access rules bypass via X-Service-Token               | OpenStack keystonemiddleware |
+| [OSSA-2026-052](ossa-2026-052.md) | ReDoS in access rules processing                      | OpenStack keystonemiddleware |
