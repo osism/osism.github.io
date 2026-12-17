@@ -976,7 +976,7 @@ class Collector:
     def collect_series(self) -> None:
         print("==> Upstream series status")
         text = self.fetch_text(OPENDEV_RAW.format(repo="openstack/releases", branch="master",
-                                                  path="data/series_status.yaml"))
+                                                  path="openstack_releases/data/series_status.yaml"))
         series = []
         doc = self.load_yaml(text, "series_status.yaml") if text else None
         if isinstance(doc, list):
@@ -1667,7 +1667,7 @@ class Collector:
         add("")
         add("Fetch a diff with: `curl -s https://review.opendev.org/changes/<number>/revisions/current/patch | base64 -d`\n")
 
-        add("## 5. Upstream series status (openstack/releases data/series_status.yaml)\n")
+        add("## 5. Upstream series status (openstack/releases openstack_releases/data/series_status.yaml)\n")
         rows = []
         for s in d.get("series", []):
             if s["status"] == "future" or s["release_id"] in ("None", "", None):
