@@ -9,6 +9,11 @@ exemplar advisories named in dossier section 10; they are the canonical examples
   `sidebar_label: OSSA-YYYY-NNN`.
 - H1: `# OSSA-YYYY-NNN: <Title>`. Use the OSSA title; reword only to make it more specific
   (for example add the mechanism: "… via pool scheduling").
+- Write statements that stay true without maintenance. Published advisories are rarely updated, so
+  do not write that something is "not available", "not merged", "not released" or "not shipped"
+  **yet**, and do not announce upcoming versions or images. State what happened (fix merged on a
+  branch, fixed in a released version, patch carried by OSISM with the PR) and link the review or
+  the release notes, which show the current state.
 - Wrap prose at about 100 characters. Tables are formatted with `markdown-table-formatter`
   (left-aligned columns, `|:---|`). Admonitions use Docusaurus syntax (`:::warning`, `:::info`).
 - Links to other docs are relative (`../../release-notes/`). External links are absolute.
@@ -54,15 +59,15 @@ Standard sentence when no CVSS exists (put it in the Summary):
 ## Affected Versions
 
 - Quote the upstream ranges verbatim in a sentence: ``The upstream advisory states the affected
-  ranges as `>=14.0.0 <26.0.6`, `>=27.0.0 <27.0.4` and `>=28.0.0 <28.0.2` …``. Derive the fixed
-  versions from the upper bounds (`<26.0.6` → fixed in 26.0.6). `==X.Y.Z` means only that version is
-  vulnerable and the fix is the next point release. `<=X.Y.Z` names the last vulnerable version,
-  not the fixed one: the fix is the next release of that series — take it from dossier section 6,
-  do not compute it.
+  ranges as `>=14.0.0 <26.0.6`, `>=27.0.0 <27.0.4` and `>=28.0.0 <28.0.2` …``. Name a fixed
+  version only when it is released and contains the fix (dossier section 6). The upper bound of a
+  range is a prediction, not a release: for OSSA-2026-037 the range `<27.0.3` suggested Keystone
+  27.0.3, but the fix was released in 27.1.0. Without a released fixed version, quote the ranges and
+  state the branches on which the fix is merged. `==X.Y.Z` and `<=X.Y.Z` name the last vulnerable
+  version, not the fixed one.
 - Choose one table variant:
   - **A — OSISM fix exists** (preferred): `OpenStack Release | Upstream Status | Fix in OSISM Images`
-  - **B — nothing fixed upstream yet**: `OpenStack Release | Latest Released <Project> Version | Upstream Status`
-  - **C — simple upstream-only case**: `<Project> Version | Status` with `Vulnerable`/`Fixed` rows
+  - **B — simple upstream-only case**: `<Project> Version | Status` with `Vulnerable`/`Fixed` rows
 - Release naming in tables: `<Codename> (<release id>)`, for example `Epoxy (2025.1)`; the
   development series gets `, dev` appended inside the parentheses. In prose: `2025.1 (Epoxy)`.
   Take release id, codename and status of every release from dossier section 5 — this file
@@ -70,15 +75,13 @@ Standard sentence when no CVSS exists (put it in the Summary):
 - Status phrases (reuse verbatim):
   - `Unmaintained, no upstream fix`
   - `End of life since YYYY-MM-DD, no fix`
-  - `Fixed in <Project> X.Y.Z`
-  - `Fix merged on master`
-  - `Vulnerable — fix proposed (X.Y.Z), not yet merged`
+  - `Fixed in <Project> X.Y.Z` (only when X.Y.Z is released)
+  - ``Fix merged on `stable/2025.1` `` / `Fix merged on master`
+  - `[Fix proposed](https://review.opendev.org/<number>)` — the review shows whether it has merged
   - `Vulnerable — end of maintenance, no upstream fix`
   - `Community-curated backport ([PR #N](https://github.com/osism/container-images-kolla/pull/N))`
   - ``Upstream fix via `stable/2025.1` branch``
-  - `Community-curated backport in preparation` / `Patched image in preparation` (only after the
-    author confirmed it)
-  - `Not shipped by OSISM yet`
+  - `—` when the OSISM change does not cover the release
 - After the table: one paragraph on unmaintained/EOL releases ("neither will receive an official
   fixed release"), one on how OSISM covers them ("community-curated backports, shipped as downstream
   patches in the <Project> container images"), one on releases built from the upstream stable branch
@@ -90,7 +93,7 @@ Standard sentence when no CVSS exists (put it in the Summary):
 - List **every OpenStack release OSISM builds images for** (dossier section 8, "Built OpenStack
   releases", from the oldest release the newest existing advisory still lists upward), plus the
   newest upstream release and the development series with their upstream status
-  (`Not shipped by OSISM yet` when OSISM has no images for them).
+  (`—` in the OSISM column when OSISM has no images for them).
 - OSISM officially supports only the SLURP releases of its Maintained/Extended Maintenance releases
   (`docs/concepts/release-cadence.md`, `docs/release-notes/index.md`), but ships security fixes for
   the intermediate `YYYY.2` releases as well. Treat 2024.2, 2025.2, … exactly like the supported
@@ -99,13 +102,12 @@ Standard sentence when no CVSS exists (put it in the Summary):
   no merged upstream fix for a listed release (coverage column "Covered = no"), or only hints it
   could not tie to the fix ("Covered = unverified"), ask the author about the
   status before writing (typical answers: backport in preparation, will be shipped with the next
-  image rebuild, will not be fixed). Record the answer in the table (`Community-curated backport in
-  preparation`, `Patched image in preparation`) and in the Remediation section ("A fix for
-  2024.2 (Dalmatian) is in preparation and will be announced in an update of this advisory."), and
-  mention it in the report to the author so the page is updated once the fix ships.
+  image rebuild, will not be fixed). Put `—` in the table and state in the Remediation section
+  which releases the OSISM change covers. Do not announce a backport on the page; list it as an open
+  point in the report to the author, so the page is extended once the fix ships.
 - Say "community-curated backport" only for patches OSISM carries for series that get no official
   upstream release (unmaintained/EOL). For a still unmerged upstream fix that OSISM ships early, say
-  "the images carry the proposed upstream patch ahead of its official upstream release".
+  "the images carry the upstream patch proposed in [review N](https://review.opendev.org/N)".
 
 ## Impact on OSISM
 
@@ -123,8 +125,9 @@ Standard sentence when no CVSS exists (put it in the Summary):
 - Use the kolla container names (`keystone`, `nova_api`, `neutron_server`, `designate_central`,
   `glance_api`, `cinder_api`, `horizon`, …) and the paths inside the containers.
 - When the running version check cannot distinguish a patched OSISM image from an unpatched one,
-  say so: "… unless you have deployed an OSISM container image that includes the backported fix
-  (see Remediation)".
+  say so and give a check that recognizes the fix in the code itself, for example a function, class
+  or default that the fix introduces. It works for patched images and for later fixed releases. Do
+  not tell operators that they are affected because no fixed release exists.
 
 ## Vulnerability Details
 
@@ -152,9 +155,9 @@ Standard sentence when no CVSS exists (put it in the Summary):
 - Releases built from the upstream stable branch: "the container images build <Project> from the
   upstream stable branches, which contain the fix as of <Project> X.Y.Z. Rebuilt images include the
   fix automatically."
-- Standard sentence: `A fix will be included in upcoming OSISM releases that ship the patched
-  <Project> container images. Consult the [OSISM Release Notes](../../release-notes/) for version
-  information and availability.`
+- Standard sentence: `No OSISM release up to and including X.Y.Z ships the patched <Project>
+  container images. The [OSISM Release Notes](../../release-notes/) show which later release includes
+  them.` Take X.Y.Z from the newest release of every maintained OSISM line.
 - Name the service(s) whose images contain the affected code and give the rolling-image override
   in `environments/kolla/images.yml`. A stable OSISM release pulls the Kolla images from the
   `kolla/release/<openstack_version>` namespace with pinned version tags (`docker_namespace` in
@@ -209,8 +212,8 @@ Standard sentence when no CVSS exists (put it in the Summary):
 2. `[OSISM Fix (container-images-kolla commit abc1234)](…/commit/<full sha>)`
 3. `[OSISM Fix (container-images-kolla PR #N)](…/pull/N)`
 4. `[OpenDev Review (Fix - <Series>)](https://review.opendev.org/<number>)` per series, newest
-   series first (order of dossier section 5). Unmerged: `(Proposed Fix - <Series>)`.
-   Several patches per series: `(Fix 1/2 - <Series>)`.
+   series first (order of dossier section 5). Use the same text for unmerged
+   reviews; the review shows its status. Several patches per series: `(Fix 1/2 - <Series>)`.
 5. `[Launchpad Bug #N](https://bugs.launchpad.net/<project>/+bug/N)` per bug
 6. `[CVE-…](https://www.cve.org/CVERecord?id=CVE-…)` per CVE
 7. Optional: oss-security announcement, upstream documentation

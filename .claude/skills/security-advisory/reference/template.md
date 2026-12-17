@@ -31,11 +31,9 @@ OSISM's assessment: …}}
 
 ## Affected Versions
 
-The upstream advisory states the affected ranges as `{{RANGE_1}}`, `{{RANGE_2}}` and `{{RANGE_3}}`,
-so the fixes are expected in / are contained in {{PROJECT}} {{FIXED_VERSIONS_WITH_SERIES}}.
-
-{{OPTIONAL: **At the time of this advisory there is no fixed {{PROJECT}} release available upstream
-for any series.** The upstream fixes are still under review on OpenDev and have not merged yet.}}
+The upstream advisory states the affected ranges as `{{RANGE_1}}`, `{{RANGE_2}}` and `{{RANGE_3}}`.
+{{ONLY FOR RELEASED VERSIONS THAT CONTAIN THE FIX: The fix is contained in {{PROJECT}}
+{{FIXED_VERSIONS_WITH_SERIES}}. Otherwise the table states the branches on which it is merged.}}
 
 | OpenStack Release          | Upstream Status                 | Fix in OSISM Images          |
 |:---------------------------|:--------------------------------|:-----------------------------|
@@ -102,17 +100,17 @@ The upstream fix consists of {{N}} changes that OSISM ships together in the patc
 
 ### For OSISM Releases
 
-{{WHY — no upstream fix for X, therefore OSISM provides the fix as downstream patches for the
-{{PROJECT}} container images via the following change:}}
+{{WHY — X is unmaintained or built from released versions, therefore OSISM provides the fix as
+downstream patches for the {{PROJECT}} container images via the following change:}}
 
 - [container-images-kolla commit {{SHA7}}](https://github.com/osism/container-images-kolla/commit/{{FULL_SHA}})
   ([PR #{{N}}](https://github.com/osism/container-images-kolla/pull/{{N}}))
 
 {{WHICH RELEASES the change covers; which releases get the fix through the upstream stable branch.}}
 
-A fix will be included in upcoming OSISM releases that ship the patched {{PROJECT}} container
-images. Consult the [OSISM Release Notes](../../release-notes/) for version information and
-availability.
+No OSISM release up to and including {{NEWEST_RELEASE_OF_EVERY_MAINTAINED_LINE}} ships the patched
+{{PROJECT}} container images. The [OSISM Release Notes](../../release-notes/) show which later
+release includes them.
 
 The affected code runs in the `{{SERVICE}}` service{{S}}. Using rolling tags, {{override the
 `{{image}}` container image / override all {{PROJECT}} container images}} in
