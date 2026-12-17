@@ -20,11 +20,35 @@ Two commands do the work:
 The page covers the keys of the OpenStack services, `client.admin`, the crash and RGW
 daemons, the bootstrap keys, the lockbox keys of encrypted OSDs, and the keys Manila
 hands to tenants. The keys of the monitor, manager, OSD and MDS daemons are not covered:
-cephadm rotates them when it upgrades Ceph.
+cephadm rotates them when it upgrades Ceph, and no step on this page changes the key of an
+OSD. Of the steps here, only the lockbox keys restart OSDs, one at a time. If OSDs go down at
+any other point, the rotation is not the cause: stop, and look at `ceph health detail` and
+`ceph -W cephadm`.
+
+:::danger Running instances depend on their old key from section 5 on
+
+From the moment the new keys of `client.cinder` and `client.nova` are committed, every
+running instance keeps its access to its volumes only as long as it keeps its connection to
+the monitors. Anything that makes it connect again freezes its I/O: a monitor restart or
+election, which every `ceph mon set` causes, a node reboot, a network interruption, a Ceph
+upgrade, or the expiry of its ticket after at most three days. A frozen instance needs a hard
+reboot. The only way out is to live-migrate every running instance, or to stop and start it.
+
+Start [section 5](#5-clientcinder-and-clientnova) only if all of these migrations fit into the
+same maintenance window, see [The maintenance window](#the-maintenance-window) for an
+estimate. Have enough free capacity on the compute nodes, and know beforehand which instances
+cannot be live-migrated.
+
+:::
 
 :::info Before you start
 
 * The cluster is managed by cephadm and runs Ceph Tentacle with OSISM 11.
+* No Ceph upgrade is in progress or paused (`ceph orch upgrade status`): cephadm restarts
+  daemons and rotates keys itself meanwhile.
+* All OSDs are up and all PGs are `active+clean` (`ceph -s`). After a `ceph mon set`, as in
+  [Move to the aes256k key type](../../upgrade-guide/ceph/cephx-keys.md), wait until cephadm
+  has reconfigured the daemons, which takes some minutes.
 * On a cluster migrated from ceph-ansible,
   [Step 8](../../migration-guide/cephadm/index.md#step-8-bring-the-cluster-in-line-with-a-new-deployment) of the
   migration guide has been done. Without its item 1, cephadm does not write the
@@ -95,9 +119,22 @@ the order of this page:
 4. Section 6: the keys of tenants.
 
 The size of the window is set by the number of running instances (section 5) and, on
-clusters with many encrypted OSDs, by the lockbox keys: a hundred OSDs take hours. Such
-clusters can rotate the lockbox keys, or all of section 2, in a separate window
-beforehand: these keys never leave Ceph, and each run is complete on its own.
+clusters with many encrypted OSDs, by the lockbox keys: a hundred OSDs take hours. To
+estimate the migrations, live-migrate one typical instance beforehand, and multiply the time
+it takes by the number of running instances:
+
+```console
+openstack --os-cloud admin server list --all-projects --status ACTIVE -f value -c ID | wc -l
+```
+
+The time depends on the memory of an instance and how busy it is, more than on the cluster. At
+ten minutes each, 100 instances take about 17 hours one after the other. By default, Nova runs
+one outgoing live migration per compute node at a time. If the estimate comes near three days,
+tickets expire before the last instance has moved.
+
+To shorten that window, do the rest beforehand. The lockbox keys, or all of section 2, can
+have a separate window: these keys never leave Ceph, and each run is complete on its own. So
+is each group of section 4.
 
 ## 1. Delete the keys of services you do not run
 
@@ -221,9 +258,28 @@ Rotate one group at a time: `client.glance`, `client.cinder-backup`, `client.gno
 
 4. Check with `osism validate ceph-keys`.
 
-Glance and cinder-backup may connect to Ceph only when they are used. If the check still
-reports the new key of `client.glance` as pending after `osism apply glance`, upload or
-download an image; for `client.cinder-backup`, create a backup. Then check again.
+The services log in to Ceph when their containers start, and the apply restarts each
+container whose keyring changed. If the check still reports the new key as pending after the
+apply, the service runs with the old keyring. That keeps working, so images and backups
+succeed and nothing commits the new key. Kolla copies the keyring into a container only when
+the container starts, so compare the files and the start time, on a node that runs the
+service:
+
+```console
+sudo sha256sum /etc/kolla/cinder-backup/ceph/ceph.client.cinder-backup.keyring
+sudo stat -c '%y' /etc/kolla/cinder-backup/ceph/ceph.client.cinder-backup.keyring
+sudo docker inspect -f '{{ .State.StartedAt }}' cinder_backup
+```
+
+* The checksum differs from that of the file in `/opt/configuration` on the manager (see the
+  table): the new keyring did not reach the node. Check that it is committed in your
+  configuration repository, run `osism apply configuration`, then apply the service again.
+* The checksum is the same, but the container started before the file changed: restart it, here
+  with `sudo docker restart cinder_backup`. The restart commits the key within a minute; check
+  again.
+
+`osism apply -a upgrade <service>` is not needed for this. It restarts every container of the
+service and also runs its database migrations, and it hides which of the two was the cause.
 
 `client.admin` is what `ceph` on the manager uses. Its old key keeps working until the
 commit. `osism apply cephclient` only installs the new keyring on the manager; the first
