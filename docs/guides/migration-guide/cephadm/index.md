@@ -48,6 +48,8 @@ For the full upstream documentation, refer to
 * All Ceph daemons are healthy (`ceph -s` reports `HEALTH_OK` or only expected warnings).
 * SSH access from the OSISM manager node to all Ceph nodes with the dedicated cephadm SSH
   key, see [The cephadm SSH key](#the-cephadm-ssh-key).
+* Every RGW node has `radosgw_address` in its host vars, see
+  [The RGW addresses](#the-rgw-addresses).
 * The Ceph cluster must be running at least Ceph Octopus (15.2.x) or later. Clusters
   deployed with a supported OSISM release already meet this requirement.
 * Python 3 and `lvm2` must be installed on all Ceph nodes (these are typically already present).
@@ -168,6 +170,52 @@ dedicated key after the upgrade to OSISM 11 is a separate procedure.
 
     Do not go on to Step 4 before both checks pass: Step 4 switches the orchestrator to
     cephadm before it imports the key.
+
+## The RGW addresses
+
+Skip this section if the cluster has no RGW.
+
+ceph-ansible takes the address RGW listens on from `radosgw_interface` or from
+`radosgw_address`, and OSISM sets `radosgw_interface` by default. A working configuration
+repository may therefore have no `radosgw_address` at all. With cephadm, only
+`radosgw_address` counts: Step 5 reads it, and `osism apply cephadm-rgw` in Step 8 fails for
+every RGW host without it. Set it before the migration. ceph-ansible prefers it over
+`radosgw_interface`, so it can be set while ceph-ansible still manages the cluster.
+
+1. Look up the address each RGW node listens on now:
+
+    ```bash
+    for node in $(osism get hosts -l ceph-rgw | awk 'NR>3 && /\|/ {print $2}'); do
+        echo "${node}: $(ssh ${node} "sudo ss -Hltnp | grep radosgw" | awk '{print $4}')"
+    done
+    ```
+
+2. Set this address, without the port, in the host vars of each node:
+
+    ```yaml title="inventory/host_vars/<node>/vars.yml"
+    radosgw_address: 192.168.16.10
+    ```
+
+    It is the node's own address, different on each node: the loadbalancer uses it as this
+    node's RGW backend. Do not use a VIP.
+
+3. Commit and push the changes, then update the configuration repository and the inventory
+   on the OSISM manager node:
+
+    ```bash
+    osism apply configuration
+    osism sync inventory
+    ```
+
+4. Check that every node has its address:
+
+    ```bash
+    docker exec osism-ansible ansible ceph-rgw -i /ansible/inventory/hosts.yml -o \
+        -m ansible.builtin.debug -a 'msg={{ radosgw_address }}'
+    ```
+
+    Each RGW node has to print `SUCCESS` and the address from item 1. A node without the
+    variable prints an error about the undefined `radosgw_address`.
 
 ## Step 1: Verify cluster health
 
@@ -924,8 +972,10 @@ it prints a variable as the inventory defines it, so a templated address such as
 `192.168.16.{{ node_id }}` stays a template.
 
 Before running `ceph orch apply`, check the printed `RGW_NETWORKS`: one address per RGW
-node, each different, then the public network. A node missing from it has no
-`radosgw_address` in the inventory. If SSL is used, add `--ssl` to the command:
+node, each different, then the public network. If an address is missing, stop here: that
+node has no `radosgw_address` in the inventory, and cephadm would place no RGW daemon on it
+or bind it to another address. Set it first, see [The RGW addresses](#the-rgw-addresses).
+If SSL is used, add `--ssl` to the command:
 
 ```bash
 RGW_ZONE=$(radosgw-admin zone list --format json | python3 -c "import json,sys; print(json.load(sys.stdin)['zones'][0])" 2>/dev/null || echo "default")
