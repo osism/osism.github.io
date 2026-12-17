@@ -63,7 +63,7 @@ Status `NEW` = proposed, `MERGED` = merged on the branch, `ABANDONED` = dropped.
 
 ```bash
 # series status: maintained / unmaintained / end of life with dates
-curl -s https://opendev.org/openstack/releases/raw/branch/master/data/series_status.yaml
+curl -s https://opendev.org/openstack/releases/raw/branch/master/openstack_releases/data/series_status.yaml
 
 # released versions of a project in a series (by series name, not release id)
 curl -s https://opendev.org/openstack/releases/raw/branch/master/deliverables/epoxy/keystone.yaml
