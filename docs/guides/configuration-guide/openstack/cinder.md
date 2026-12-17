@@ -40,7 +40,7 @@ The keyring has to be in the overlay of Glance in the configuration repository, 
 environments/kolla/files/overlays/glance/ceph.client.cinder.keyring
 ```
 
-`osism apply copy-ceph-keys` places it there, together with the other keyrings. For a custom cluster or user name, add the file to the `ceph_custom_keys` list of the same playbook, named `<cluster>.client.<user>.keyring`. If the flag is set and the file is missing, `osism apply glance` fails and names both paths.
+`osism apply copy-ceph-keys` places it there, together with the other keyrings. For a custom cluster or user name, add the file to the `ceph_custom_keys` list of the same playbook, named `<cluster>.client.<user>.keyring`. If the flag is set and the file is missing, `osism apply glance` fails and names both paths. Commit the keyring together with the two settings.
 
 :::warning
 
