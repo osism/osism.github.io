@@ -129,7 +129,9 @@ Supporting files: [reference/style.md](reference/style.md) (content and wording 
   Remediation section with the wording from `style.md`, and list it under open points in the
   report so the page is updated when the fix ships.
 - Per covered release choose the "Fix in OSISM Images" wording from `style.md`: community-curated
-  backport with the PR, upstream fix via the stable branch, not shipped by OSISM yet.
+  backport with the PR, upstream fix via the stable branch, `—` when not covered.
+- Write nothing that becomes wrong once a fix is merged or released (`style.md`, "File and page").
+  The exemplars and older advisories contain such phrases; do not copy them.
 - Treat pending CVE ids, unmerged upstream reviews and unreleased fixed versions as such; never
   present expectations as facts.
 
