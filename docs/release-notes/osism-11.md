@@ -33,11 +33,102 @@ independently of it.
 
 | Release | Release Date      |
 |:--------|:------------------|
+| 11.2.0  | 20. December 2026 |
 | 11.1.0  | 4. December 2026  |
 | 11.0.3  | 12. November 2026 |
 | 11.0.2  | 20. October 2026  |
 | 11.0.1  | 11. October 2026  |
 | 11.0.0  | 8. October 2026   |
+
+## 11.2.0
+
+### Security fixes
+
+This release includes all security fixes that were known and patched up to 20 December 2026. Compared to OSISM 11.1.0, the container images additionally contain the fixes for the following advisories:
+
+- [OSSA-2026-052](../appendix/security/ossa-2026-052.md) (keystonemiddleware, CVE-2026-131922): closes a regular-expression denial-of-service in how keystonemiddleware evaluates application credential access rules. A crafted rule path, including adjacent wildcards such as `**`, could tie up an API worker process for minutes or longer.
+- [OSSA-2026-061](../appendix/security/ossa-2026-061.md) (Glance, CVE-2026-145740): stops a project member from reassigning or clearing the owner of a Glance image through the JSON-PATCH `add` operation on `/v2/images/{image_id}`. That path bypassed the admin-only restriction already enforced for the equivalent `replace` operation.
+
+The fixes for the advisories already covered by OSISM 11.1.0 remain included. If you obtained one of the fixes above ahead of this release through the rolling tags, remove the corresponding image overrides from `environments/kolla/images.yml` when upgrading, so that the images pinned by the release are used again. All advisories are listed in the [Security](../appendix/security/index.md) section.
+
+### Glance can read images stored as Cinder-backed Ceph volumes
+
+When Cinder's `image_upload_use_cinder_backend` stores an uploaded image as a Ceph-backed volume registered in Glance's cinder store, `glance-api` needs Cinder's Ceph keyring to read it. kolla-ansible never copied that keyring there, so such images got no hash and failed to download. Set the new parameter to copy the keyring and cluster configuration to the Glance API hosts:
+
+```yaml title="environments/kolla/configuration.yml"
+glance_cinder_store_ceph_keyrings: true
+```
+
+It stays off by default, since turning it on puts Cinder's Ceph key on `glance-api`. `osism validate ceph-keys` gained a `glance-copies` check that compares each Glance API host's keyring copy against the current key. If you worked around the missing keyring by adding a `client.cinder` entry to `glance_ceph_backends` directly, that check now fails; switch to the new parameter instead. With the parameter set, also run `osism apply glance` between `osism apply cinder` and `osism apply nova` in your Ceph key rotation procedure, so Glance's copy gets rotated too.
+
+### Neutron worker containers now follow `neutron_server_tag`
+
+`neutron-rpc-server`, `neutron-periodic-worker` and `neutron-ovn-maintenance-worker` run the `neutron-server` image, but only their image parameter followed `neutron_server_image`; their tag still followed `neutron_tag`. Pinning `neutron_server_image` and `neutron_server_tag` together to move just the API server could leave these workers on a stale tag, or move them to one that does not exist in the new namespace. All three worker tags now follow `neutron_server_tag`. Deployments that only override `neutron_tag` are unaffected, because `neutron_server_tag` defaults to `neutron_tag`. If you already override `neutron_server_tag` on its own, for example to apply a security advisory to the API server only, override the three worker tags explicitly too, to keep them in sync.
+
+### osism CLI
+
+OSISM 11.1 moved cloud passwords into `os_password_<cloud>` in the vault-encrypted `environments/openstack/secrets.yml` and dropped the plaintext `environments/openstack/secure.yml`. The manager's `openstack` command and `osism validate ceph-rgws` still assumed the old file and failed with "No password entered", or quietly ran without credentials. Both are fixed:
+
+- `/usr/local/bin/openstack` on the manager now runs `osism openstack` in the `osismclient` container, which does read `secrets.yml`. File arguments must be paths inside that container, for example `/opt/configuration/environments/openstack/...` rather than a path relative to `environments/openstack`. A cloud without a configured password, such as an application-credential profile, now logs a warning instead of failing outright. If the vault password is not yet available in Redis, for instance right after a manager container recreate, a call aborts with a hint to run `osism set vault password`. The old wrapper stays available through `openstackclient_wrapper_backend`, for hosts outside the `manager` group and as an opt-out for sites that still pin an older image or keep a plaintext `secure.yml`.
+- A command that brings its own authentication, such as a Keystone federation CLI login with `--os-auth-type v3oidcpassword`, now selects no cloud profile at all. Previously the `admin` profile was merged in underneath it, which made the OIDC auth plugin reject the call.
+- `osism validate ceph-rgws` creates and deletes its Keystone EC2 credentials and reads the object-store endpoint the same way, and now reports the Keystone error directly when the endpoint lookup fails, instead of claiming no object-store endpoint is registered.
+- Concurrent calls no longer overwrite each other's generated credentials or leave them in predictable `/tmp` paths. Every `osism openstack`, SCS validation and stress-test call gets a private directory under `/dev/shm`, removed again once the call finishes. `osism validate scs` and the project manager's subprocesses, which previously ran without credentials at all, now receive them too.
+- `osism manage amphora rotate` no longer crashes with a timezone-comparison error when an amphora's `created_at` timestamp has no UTC offset, which is how Octavia returns it. `--force` no longer needs to read the amphora's age at all.
+
+A regular manager update followed by `osism apply openstackclient` brings all of this in. Scripts on the manager that pass files to `openstack` need the new paths described above.
+
+### Ceph key rotation
+
+- `osism apply cephadm-rotate-keys` now refuses to rotate keys while a Ceph upgrade is in progress or paused, since cephadm restarts daemons and rotates keys on its own during an upgrade.
+- Crash and RGW daemons are now redeployed only once all placement groups are `active+clean`, like the lockbox keys already were. A scrubbing or snapshot-trimming PG now counts as clean too, so rotation no longer times out on a busy but otherwise healthy cluster.
+- Rotating into the AES-256 key type no longer silently skips an AES key that is younger than the minimum rotation age; it now warns instead.
+- `osism validate ceph-keys` no longer reports `client.admin`'s key as pending when its own first use already committed it, and its note about old key types now describes what it actually lists.
+
+### IPMI and SNMP Prometheus exporters
+
+Two new exporter roles collect hardware metrics from nodes and network devices for Prometheus:
+
+- `ipmi_exporter` collects IPMI metrics from a node's BMC, deployed through the new `ipmi-exporter` play and `ipmi_exporter` inventory group. Contributed by Freerk-Ole Zakfeld ([@fzakfeld](https://github.com/fzakfeld)).
+- `snmp_exporter` collects SNMP metrics from devices such as switches or PDUs, deployed through the new `snmp-exporter` play and `snmp_exporter` inventory group, and ships its own container image (v0.31.0 in this release). Contributed by Freerk-Ole Zakfeld ([@fzakfeld](https://github.com/fzakfeld)).
+
+### Inventory reconciler
+
+The periodic inventory reconciler run (`INVENTORY_RECONCILER_SCHEDULE`, 600 s by default) and the periodic fact-gathering run (`GATHER_FACTS_SCHEDULE`, 12 h by default) registered themselves with celery beat through a Redis lock, taken by any process that touches the task, not only beat. If beat started while another process, such as an `osism apply` or `osism reconciler sync` run shortly before a restart, still held that lock, the periodic task never registered and nothing retried it. NetBox changes then stopped reaching the inventory and cached facts stopped refreshing until beat was restarted again. The lock is removed: both periodic tasks now register whenever their schedule is enabled, and `osism apply <role>` no longer waits out the lock's acquire timeout before dispatching its first task.
+
+### Secrets no longer leak into logs
+
+- rsyslog no longer forwards Ansible module invocation lines, which can contain secrets, to fluentd or the additional log server. They stay in the log files of the host.
+- rsyslog no longer forwards auth and authpriv logs, such as those of sshd and sudo, to fluentd, so they no longer end up in OpenSearch. The additional log server still receives them. To keep sending them to OpenSearch, set `rsyslog_fluentd_forward_auth: true` in `environments/configuration.yml`; to stop sending them to the additional log server, set `rsyslog_additional_forward_auth: false`.
+- kolla_toolbox no longer logs service passwords and the Keystone admin password in its "Invoked with" module-invocation lines. A follow-up fix in the same patch restores masking of auth details (domain, project and user names) in `openstack.cloud` module results, which the first fix had broken for Keystone, Octavia, Magnum and Nova tasks.
+
+### OpenStack services
+
+These changes affect the OpenStack 2026.1 service images and the kolla-ansible container image:
+
+- OpenSearch deployments with `enable_opensearch_dashboards` set to `false` no longer hang during post-config: the tasks no longer wait for the Dashboards API or try to create its index pattern when Dashboards is disabled.
+- Cinder's encrypted-volume transfer no longer fails with HTTP 500 when Keystone domains are configured by ID.
+- OVN now keeps a virtual port's parent hostname up to date, fixing an Octavia VIP that stayed unreachable after a VRRP failover.
+- The Octavia health manager is restarted when one of its own child processes dies, instead of staying up in a degraded state.
+
+### Notable changes
+
+- The cleanup role's `apt-daily.timer`, `apt-daily-upgrade.timer` and `dnf-makecache.timer` tasks are fixed: their condition never matched, so these timers were never actually disabled despite the role claiming to do so. A fresh node's `apt-daily-upgrade.timer` firing during a deployment could hold the dpkg lock or restart the container runtime underneath running containers.
+
+### MetalBox
+
+The following changes are only relevant for the [MetalBox](../concepts/metalbox.md) and the OSISM Manager running on it. They add no new functionality to an OSISM Manager that is used to deploy an OpenStack environment.
+
+#### netbox-manager
+
+- `netbox-manager autoconf` now derives the Loopback0 address of a device installed in a chassis device bay from the chassis's rack position plus a per-bay offset, instead of leaving such devices without a generated address. Rack-mounted devices are unaffected.
+
+### Contributors
+
+* Contributed by Freerk-Ole Zakfeld ([@fzakfeld](https://github.com/fzakfeld)): [osism/ansible-collection-services#2220](https://github.com/osism/ansible-collection-services/pull/2220)
+* Contributed by Freerk-Ole Zakfeld ([@fzakfeld](https://github.com/fzakfeld)): [osism/ansible-collection-services#2219](https://github.com/osism/ansible-collection-services/pull/2219)
+* Contributed by Freerk-Ole Zakfeld ([@fzakfeld](https://github.com/fzakfeld)): [osism/ansible-playbooks#609](https://github.com/osism/ansible-playbooks/pull/609)
+* Contributed by Freerk-Ole Zakfeld ([@fzakfeld](https://github.com/fzakfeld)): [osism/ansible-playbooks#610](https://github.com/osism/ansible-playbooks/pull/610)
+* Contributed by Freerk-Ole Zakfeld ([@fzakfeld](https://github.com/fzakfeld)): [osism/generics#643](https://github.com/osism/generics/pull/643), [osism/generics#644](https://github.com/osism/generics/pull/644)
 
 ## 11.1.0
 
