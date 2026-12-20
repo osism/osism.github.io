@@ -8,7 +8,8 @@ sidebar_position: 5
 :::tip[Upgrading from OSISM 10]
 
 From OSISM 11.1.0 on, running OSISM 10 environments can be upgraded to OSISM 11.
-The supported upgrade path is from OSISM 10.3.0 to OSISM 11.1.0.
+The supported upgrade path is from OSISM 10.3.0 to OSISM 11.1.0 or a later
+OSISM 11 release.
 
 Before you start, read
 [Upgrading to OSISM 11](../guides/upgrade-guide/index.md#upgrading-to-osism-11)
