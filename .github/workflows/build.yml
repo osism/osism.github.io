@@ -20,6 +20,17 @@ jobs:
       - name: Build
         run: yarn build
 
+  upgrade-guide:
+    name: Upgrade guide checked against the newest release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - name: Check the release named in the upgrade guide
+        run: python3 scripts/check-upgrade-guide.py
+
   skill-tests:
     name: Skill collector tests
     runs-on: ubuntu-latest
