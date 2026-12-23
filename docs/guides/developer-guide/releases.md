@@ -249,12 +249,42 @@ from `2025.2`):
    `docs/release-notes/osism-N.md` with a release table: the release notes
    generation only adds to an existing page.
 
-11. Update the version examples in the documentation that reference a concrete
+11. Recheck the section of the major release in the
+    [Upgrade Guide](../upgrade-guide/index.md), such as
+    [Upgrading to OSISM 11](../upgrade-guide/index.md#upgrading-to-osism-11), in
+    the pull request of step 10. It has to list everything an operator needs for
+    the upgrade from the previous major release, so that nobody has to collect
+    it from the release notes.
+
+    Work from the input file of the release notes, `release-notes-input-N.md`,
+    which the script of step 10 leaves in the osism/release checkout. It
+    collects the changelog entries of all changed components, the upstream
+    changes of kolla-ansible and the changed patches. The release notes are only
+    a selection from it.
+
+    - Go through the entries, skipping dependency updates and rebuilds without
+      changes. Ask of each one whether somebody who upgrades from the previous
+      major release has to change, run or know something.
+    - Where the answer may be yes, read the pull request and confirm the details
+      in the change itself. A changelog entry is a short summary; it can be
+      wrong or leave out what matters to the operator.
+
+    Correct or remove items that no longer apply. Then set the release in
+    "This section was last checked against", also when nothing else changed. The
+    `upgrade-guide` job of the pull request fails as long as the section does not
+    name the newest release in the release table
+    (`scripts/check-upgrade-guide.py`).
+
+    A new major release has no such section until upgrades to it are supported.
+    Add it with the first release that supports them; the check covers it from
+    then on.
+
+12. Update the version examples in the documentation that reference a concrete
    release, e.g. `docs/guides/configuration-guide/manager.mdx`,
    `docs/guides/upgrade-guide/manager.mdx` and
    `docs/guides/configuration-guide/configuration-repository.md`.
 
-12. As the last step, bump the `manager_version` default in the
+13. As the last step, bump the `manager_version` default in the
    [osism/cfg-cookiecutter](https://github.com/osism/cfg-cookiecutter)
    repository so that newly created configuration repositories use the new
    release. The documentation promises that this default is always the latest
