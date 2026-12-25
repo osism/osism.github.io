@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Upgrade Guide | OSISM – Sovereign Cloud Platform</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://osism.tech/img/docusaurus-social-card.jpg"><meta data-rh="true" name="twitter:image" content="https://osism.tech/img/docusaurus-social-card.jpg"><meta data-rh="true" property="og:url" content="https://osism.tech/docs/guides/upgrade-guide/"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Upgrade Guide | OSISM – Sovereign Cloud Platform"><meta data-rh="true" name="description" content="This guide describes how to upgrade a cluster deployed with OSISM to a newer OSISM"><meta data-rh="true" property="og:description" content="This guide describes how to upgrade a cluster deployed with OSISM to a newer OSISM"><link data-rh="true" rel="icon" href="/img/favicon.png"><link data-rh="true" rel="canonical" href="https://osism.tech/docs/guides/upgrade-guide/"><link data-rh="true" rel="alternate" href="https://osism.tech/docs/guides/upgrade-guide/" hreflang="en"><link data-rh="true" rel="alternate" href="https://osism.tech/docs/guides/upgrade-guide/" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Guides","item":"https://osism.tech/docs/guides/"},{"@type":"ListItem","position":2,"name":"Upgrade Guide","item":"https://osism.tech/docs/guides/upgrade-guide/"}]}</script><link rel="stylesheet" href="/assets/css/styles.5a2c7df3.css">
-<script src="/assets/js/runtime~main.22605678.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.e9d63b43.js" defer="defer"></script>
 <script src="/assets/js/main.c66bf6d4.js" defer="defer"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@ service is restarted.</p>
 upgrade itself follows the chapters of this guide, starting with the <a class="" href="/docs/guides/upgrade-guide/manager">Manager</a>.
 It moves OpenStack from 2025.1 to 2026.1, skipping 2025.2, and it does not move Ceph to
 another release.</p>
-<p>This section was last checked against OSISM 11.1.0.</p>
+<p>This section was last checked against OSISM 11.2.0.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="before-you-start">Before you start<a href="#before-you-start" class="hash-link" aria-label="Direct link to Before you start" title="Direct link to Before you start" translate="no">​</a></h3>
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="configuration-repository">Configuration repository<a href="#configuration-repository" class="hash-link" aria-label="Direct link to Configuration repository" title="Direct link to Configuration repository" translate="no">​</a></h4>
 <p>The upgrade keeps the configuration repository of the OSISM 10 deployment. Make these
@@ -86,6 +86,15 @@ that host before it changes anything.</p>
 <code>environments/kolla/files/overlays/keystone/wsgi-keystone.conf</code>. From OpenStack 2026.1 on,
 all API services run under uWSGI instead of Apache, and these files are no longer used.</p>
 </li>
+<li class="">
+<p>For every cloud profile in <code>environments/openstack/clouds.yml</code> that logs in with a password,
+set the password as <code>os_password_&lt;cloud&gt;</code> in <code>environments/openstack/secrets.yml</code> (encrypted
+with Ansible Vault), with hyphens in the profile name replaced by underscores. Configuration
+repositories generated before June 2026 lack these entries. The <code>osism</code> CLI and the <code>openstack</code>
+command on the manager take the passwords from there. A plain-text <code>secure.yml</code> is still read
+for profiles without such an entry, but a vault-encrypted one is ignored.</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockTitle_OeMC">environments/openstack/secrets.yml</div><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-yaml codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token key atrule" style="color:#00a4db">os_password_admin</span><span class="token punctuation" style="color:#393A34">:</span><span class="token plain"> VALUE_OF_keystone_admin_password</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain"></span><span class="token key atrule" style="color:#00a4db">os_password_admin_system</span><span class="token punctuation" style="color:#393A34">:</span><span class="token plain"> VALUE_OF_keystone_admin_password</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain"></span><span class="token key atrule" style="color:#00a4db">os_password_octavia</span><span class="token punctuation" style="color:#393A34">:</span><span class="token plain"> VALUE_OF_octavia_keystone_password</span><br></div></code></pre></div></div>
+</li>
 </ol>
 <p>A new OSISM 11 deployment can also start from a configuration repository of OSISM 10 instead
 of one generated by cfg-cookiecutter. It needs the same changes, with these differences:</p>
@@ -110,6 +119,10 @@ v2.0 support, and setting it fails the cephadm configuration step.</li>
 <li class="">Replace <code>osism apply mariadb_backup</code> and <code>osism apply mariadb_recovery</code> in cron jobs and
 scripts with <code>osism apply mariadb-backup</code> and <code>osism apply mariadb-recovery</code>. The old names
 still work, but they are deprecated and will be removed in a later release.</li>
+<li class="">Adjust the file arguments of <code>openstack</code> calls in scripts that run on the manager. The command
+now runs in the <code>osismclient</code> container, where relative paths and <code>/configuration</code> no longer
+lead to <code>environments/openstack</code>. Use the full path instead, for instance
+<code>--file /opt/configuration/environments/openstack/image.raw</code>.</li>
 <li class="">Custom playbooks in the configuration repository run with ansible-core 2.20 and
 <code>community.general</code> 14 after the upgrade, coming from ansible-core 2.18.</li>
 </ul>
@@ -176,6 +189,13 @@ longer need.</p>
 <p>The manager&#x27;s Ansible containers make Python&#x27;s <code>requests</code> library trust the host&#x27;s CA bundle
 (<code>manager_requests_ca_bundle</code>). A <code>REQUESTS_CA_BUNDLE</code> added to <code>manager_environment_extra</code>
 for a private CA is no longer needed.</p>
+</li>
+<li class="">
+<p>rsyslog no longer forwards the auth and authpriv logs, such as those of sshd and sudo, to
+OpenSearch, because they can contain secrets. They stay in the log files of the host, and an
+additional log server (<code>rsyslog_additional_host</code>) still receives them. To keep sending them to
+OpenSearch:</p>
+<div class="language-yaml codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockTitle_OeMC">environments/configuration.yml</div><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-yaml codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token key atrule" style="color:#00a4db">rsyslog_fluentd_forward_auth</span><span class="token punctuation" style="color:#393A34">:</span><span class="token plain"> </span><span class="token boolean important" style="color:#36acaa">true</span><br></div></code></pre></div></div>
 </li>
 <li class="">
 <p>Nexus has been removed from OSISM; <code>osism apply nexus</code> no longer exists.</p>
