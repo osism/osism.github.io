@@ -41,13 +41,16 @@ python3 src/host-action.py --yes --action evacutate --host SOURCE --input TARGET
 
 ### Amphora rotation
 
-Rotation of amphorae older than 30 days.
+Amphorae are rotated with the OSISM CLI on the manager, not with the Resource Manager.
+This rotates every amphora older than 30 days by failing over its load balancer:
 
-```console
-$ python3 src/amphora.py --rotate
-2023-10-12 21:00:38 | INFO     | Amphora 95a07c43-c0f9-44d2-bde8-a989e52427fa is older than 30 days
-2023-10-12 21:00:38 | INFO     | Amphora 95a07c43-c0f9-44d2-bde8-a989e52427fa of loadbalancer 9008d3d7-f593-4bc3-941c-a740c178148d is rotated by a loadbalancer failover
+```bash
+osism manage amphora rotate
 ```
+
+Add `--force` to rotate all amphorae regardless of age, for example after uploading a new
+amphora image, and `--loadbalancer <loadbalancer>` to limit the rotation to one load
+balancer. Before OSISM 11.2.0 the command fails on the first amphora.
 
 ## Cinder
 

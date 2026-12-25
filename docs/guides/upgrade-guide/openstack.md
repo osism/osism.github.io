@@ -95,12 +95,23 @@ of the APIs. This downtime is usually less than 1 minute.
    this step is not necessary.
 
    Running amphorae keep the image they were built from. To rebuild them on the image from
-   9.1, fail over each load balancer:
+   9.1, rotate them:
 
    ```bash
-   openstack --os-cloud admin loadbalancer failover <loadbalancer>
+   osism manage amphora rotate --force
    ```
+
+   Without `--force`, only amphorae older than 30 days are rotated. The command fails over
+   one load balancer at a time and waits for its new amphorae. To rotate a single load
+   balancer, add `--loadbalancer <loadbalancer>`.
 
    A failover takes about 5 minutes. With the default `ACTIVE_STANDBY` topology clients see
    about a second of interruption; a load balancer with the `SINGLE` topology is down during
    its failover.
+
+   Before OSISM 11.2.0, `osism manage amphora rotate` fails on the first amphora, with or
+   without `--force`. On those releases, fail over each load balancer instead:
+
+   ```bash
+   openstack --os-cloud admin loadbalancer failover <loadbalancer>
+   ```
