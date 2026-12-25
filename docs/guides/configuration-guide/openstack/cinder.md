@@ -21,7 +21,7 @@ With `image_upload_use_cinder_backend = True`, Cinder does not copy a volume thr
 
 OSISM does not enable the setting by default, and advises against it unless fast volume-to-image is needed. It is a supported opt-in.
 
-Glance reads a `cinder://` image through the Ceph pool of the volume, with the key of `client.cinder`. Without that key, the image is created but cannot be downloaded, and it gets no hash. From the OSISM release that carries the kolla-ansible change for [this bug](https://bugs.launchpad.net/kolla-ansible/+bug/2024541), Kolla can place the key into the Glance API containers. Two settings are needed together.
+Glance reads a `cinder://` image through the Ceph pool of the volume, with the key of `client.cinder`. Without that key, the image is created but cannot be downloaded, and it gets no hash. From OSISM 11.2.0 on, Kolla can place the key into the Glance API containers (see [this bug](https://bugs.launchpad.net/kolla-ansible/+bug/2024541)). Two settings are needed together.
 
 ```ini title="environments/kolla/files/overlays/cinder/cinder-volume.conf"
 [rbd-1]
