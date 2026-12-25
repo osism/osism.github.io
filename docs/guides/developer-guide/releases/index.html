@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Releases | OSISM – Sovereign Cloud Platform</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://osism.tech/img/docusaurus-social-card.jpg"><meta data-rh="true" name="twitter:image" content="https://osism.tech/img/docusaurus-social-card.jpg"><meta data-rh="true" property="og:url" content="https://osism.tech/docs/guides/developer-guide/releases"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Releases | OSISM – Sovereign Cloud Platform"><meta data-rh="true" name="description" content="How we handle releases"><meta data-rh="true" property="og:description" content="How we handle releases"><link data-rh="true" rel="icon" href="/img/favicon.png"><link data-rh="true" rel="canonical" href="https://osism.tech/docs/guides/developer-guide/releases"><link data-rh="true" rel="alternate" href="https://osism.tech/docs/guides/developer-guide/releases" hreflang="en"><link data-rh="true" rel="alternate" href="https://osism.tech/docs/guides/developer-guide/releases" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Guides","item":"https://osism.tech/docs/guides/"},{"@type":"ListItem","position":2,"name":"Developer Guide","item":"https://osism.tech/docs/guides/developer-guide/"},{"@type":"ListItem","position":3,"name":"Releases","item":"https://osism.tech/docs/guides/developer-guide/releases"}]}</script><link rel="stylesheet" href="/assets/css/styles.5a2c7df3.css">
-<script src="/assets/js/runtime~main.7e455af5.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.22605678.js" defer="defer"></script>
 <script src="/assets/js/main.c66bf6d4.js" defer="defer"></script>
 </head>
 <body>
@@ -231,6 +231,35 @@ its release candidates, so the notes cover every change since that
 release. For a major release, first create the new page
 <code>docs/release-notes/osism-N.md</code> with a release table: the release notes
 generation only adds to an existing page.</p>
+</li>
+<li class="">
+<p>Recheck the section of the major release in the
+<a class="" href="/docs/guides/upgrade-guide/">Upgrade Guide</a>, such as
+<a class="" href="/docs/guides/upgrade-guide/#upgrading-to-osism-11">Upgrading to OSISM 11</a>, in
+the pull request of step 10. It has to list everything an operator needs for
+the upgrade from the previous major release, so that nobody has to collect
+it from the release notes.</p>
+<p>Work from the input file of the release notes, <code>release-notes-input-N.md</code>,
+which the script of step 10 leaves in the osism/release checkout. It
+collects the changelog entries of all changed components, the upstream
+changes of kolla-ansible and the changed patches. The release notes are only
+a selection from it.</p>
+<ul>
+<li class="">Go through the entries, skipping dependency updates and rebuilds without
+changes. Ask of each one whether somebody who upgrades from the previous
+major release has to change, run or know something.</li>
+<li class="">Where the answer may be yes, read the pull request and confirm the details
+in the change itself. A changelog entry is a short summary; it can be
+wrong or leave out what matters to the operator.</li>
+</ul>
+<p>Correct or remove items that no longer apply. Then set the release in
+&quot;This section was last checked against&quot;, also when nothing else changed. The
+<code>upgrade-guide</code> job of the pull request fails as long as the section does not
+name the newest release in the release table
+(<code>scripts/check-upgrade-guide.py</code>).</p>
+<p>A new major release has no such section until upgrades to it are supported.
+Add it with the first release that supports them; the check covers it from
+then on.</p>
 </li>
 <li class="">
 <p>Update the version examples in the documentation that reference a concrete
