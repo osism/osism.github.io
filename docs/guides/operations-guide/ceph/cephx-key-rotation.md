@@ -258,13 +258,11 @@ Rotate one group at a time: `client.glance`, `client.cinder-backup`, `client.gno
 
 4. Check with `osism validate ceph-keys`.
 
-Glance and cinder-backup may connect to Ceph only when they are used. If the check still
-reports the new key of `client.glance` as pending after `osism apply glance`, upload or
-download an image; for `client.cinder-backup`, create a backup. Then check again.
-
-If the key is **still** pending, the service runs with the old keyring. That keeps working, so
-backups succeed and nothing commits the new key. Kolla copies the keyring into a container only
-when the container starts, so compare the files and the start time, on a node that runs the
+The services log in to Ceph when their containers start, and the apply restarts each
+container whose keyring changed. If the check still reports the new key as pending after the
+apply, the service runs with the old keyring. That keeps working, so images and backups
+succeed and nothing commits the new key. Kolla copies the keyring into a container only when
+the container starts, so compare the files and the start time, on a node that runs the
 service:
 
 ```console
@@ -277,7 +275,8 @@ sudo docker inspect -f '{{ .State.StartedAt }}' cinder_backup
   table): the new keyring did not reach the node. Check that it is committed in your
   configuration repository, run `osism apply configuration`, then apply the service again.
 * The checksum is the same, but the container started before the file changed: restart it, here
-  with `sudo docker restart cinder_backup`.
+  with `sudo docker restart cinder_backup`. The restart commits the key within a minute; check
+  again.
 
 `osism apply -a upgrade <service>` is not needed for this. It restarts every container of the
 service and also runs its database migrations, and it hides which of the two was the cause.
