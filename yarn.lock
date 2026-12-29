@@ -5989,9 +5989,9 @@ markdown-extensions@^2.0.0:
   integrity sha512-o5vL7aDWatOTX8LzaS1WMoaoxIiLRQJuIKKe2wAw6IeULDHaqbiqiggmx+pKvZDb1Sj+pE46Sn1T7lCqfFtg1Q==
 
 markdown-table-formatter@^2.0.0:
-  version "2.1.0"
-  resolved "https://registry.yarnpkg.com/markdown-table-formatter/-/markdown-table-formatter-2.1.0.tgz#a2f7dac887f7085eed6d17a3589b585817da48e5"
-  integrity sha512-hW41wosKWFBEyc+R4TZLnD6fxfr/Yusc+CmXvcrds+6GyyJHptvY6xTAVCkQqMEYE8rqm96JrSx4cgkB72oUjg==
+  version "2.2.0"
+  resolved "https://registry.yarnpkg.com/markdown-table-formatter/-/markdown-table-formatter-2.2.0.tgz#a0cd1d72303a87ea131f62f1ea3ed024b920ec8d"
+  integrity sha512-00Eu2mTvICDQ2UN7yQRDO2l/9jGkx2pMxENoKdcJqfKKXmcy2yTdxuPMdIkQioMTEDaAJT4qJ6JxuEzIakwRDA==
 
 markdown-table@^3.0.0:
   version "3.0.4"
