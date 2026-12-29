@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">cephx key rotation | OSISM – Sovereign Cloud Platform</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://osism.tech/img/docusaurus-social-card.jpg"><meta data-rh="true" name="twitter:image" content="https://osism.tech/img/docusaurus-social-card.jpg"><meta data-rh="true" property="og:url" content="https://osism.tech/docs/guides/operations-guide/ceph/cephx-key-rotation"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="cephx key rotation | OSISM – Sovereign Cloud Platform"><meta data-rh="true" name="description" content="Every client and daemon of a Ceph cluster authenticates with a cephx key. This page"><meta data-rh="true" property="og:description" content="Every client and daemon of a Ceph cluster authenticates with a cephx key. This page"><link data-rh="true" rel="icon" href="/img/favicon.png"><link data-rh="true" rel="canonical" href="https://osism.tech/docs/guides/operations-guide/ceph/cephx-key-rotation"><link data-rh="true" rel="alternate" href="https://osism.tech/docs/guides/operations-guide/ceph/cephx-key-rotation" hreflang="en"><link data-rh="true" rel="alternate" href="https://osism.tech/docs/guides/operations-guide/ceph/cephx-key-rotation" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Guides","item":"https://osism.tech/docs/guides/"},{"@type":"ListItem","position":2,"name":"Operations Guide","item":"https://osism.tech/docs/guides/operations-guide/"},{"@type":"ListItem","position":3,"name":"Ceph","item":"https://osism.tech/docs/guides/operations-guide/ceph/"},{"@type":"ListItem","position":4,"name":"cephx key rotation","item":"https://osism.tech/docs/guides/operations-guide/ceph/cephx-key-rotation"}]}</script><link rel="stylesheet" href="/assets/css/styles.5a2c7df3.css">
-<script src="/assets/js/runtime~main.4056e88a.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.092b2e97.js" defer="defer"></script>
 <script src="/assets/js/main.c66bf6d4.js" defer="defer"></script>
 </head>
 <body>
@@ -27,9 +27,26 @@ changes nothing, see <a class="" href="/docs/guides/operations-guide/ceph/cephx-
 <p>The page covers the keys of the OpenStack services, <code>client.admin</code>, the crash and RGW
 daemons, the bootstrap keys, the lockbox keys of encrypted OSDs, and the keys Manila
 hands to tenants. The keys of the monitor, manager, OSD and MDS daemons are not covered:
-cephadm rotates them when it upgrades Ceph.</p>
+cephadm rotates them when it upgrades Ceph, and no step on this page changes the key of an
+OSD. Of the steps here, only the lockbox keys restart OSDs, one at a time. If OSDs go down at
+any other point, the rotation is not the cause: stop, and look at <code>ceph health detail</code> and
+<code>ceph -W cephadm</code>.</p>
+<div class="theme-admonition theme-admonition-danger admonition_xJq3 alert alert--danger"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><svg viewBox="0 0 12 16"><path fill-rule="evenodd" d="M5.05.31c.81 2.17.41 3.38-.52 4.31C3.55 5.67 1.98 6.45.9 7.98c-1.45 2.05-1.7 6.53 3.53 7.7-2.2-1.16-2.67-4.52-.3-6.61-.61 2.03.53 3.33 1.94 2.86 1.39-.47 2.3.53 2.27 1.67-.02.78-.31 1.44-1.13 1.81 3.42-.59 4.78-3.42 4.78-5.56 0-2.84-2.53-3.22-1.25-5.61-1.52.13-2.03 1.13-1.89 2.75.09 1.08-1.02 1.8-1.86 1.33-.67-.41-.66-1.19-.06-1.78C8.18 5.31 8.68 2.45 5.05.32L5.03.3l.02.01z"></path></svg></span>Running instances depend on their old key from section 5 on</div><div class="admonitionContent_BuS1"><p>From the moment the new keys of <code>client.cinder</code> and <code>client.nova</code> are committed, every
+running instance keeps its access to its volumes only as long as it keeps its connection to
+the monitors. Anything that makes it connect again freezes its I/O: a monitor restart or
+election, which every <code>ceph mon set</code> causes, a node reboot, a network interruption, a Ceph
+upgrade, or the expiry of its ticket after at most three days. A frozen instance needs a hard
+reboot. The only way out is to live-migrate every running instance, or to stop and start it.</p><p>Start <a href="#5-clientcinder-and-clientnova" class="">section 5</a> only if all of these migrations fit into the
+same maintenance window, see <a href="#the-maintenance-window" class="">The maintenance window</a> for an
+estimate. Have enough free capacity on the compute nodes, and know beforehand which instances
+cannot be live-migrated.</p></div></div>
 <div class="theme-admonition theme-admonition-info admonition_xJq3 alert alert--info"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><svg viewBox="0 0 14 16"><path fill-rule="evenodd" d="M7 2.3c3.14 0 5.7 2.56 5.7 5.7s-2.56 5.7-5.7 5.7A5.71 5.71 0 0 1 1.3 8c0-3.14 2.56-5.7 5.7-5.7zM7 1C3.14 1 0 4.14 0 8s3.14 7 7 7 7-3.14 7-7-3.14-7-7-7zm1 3H6v5h2V4zm0 6H6v2h2v-2z"></path></svg></span>Before you start</div><div class="admonitionContent_BuS1"><ul>
 <li class="">The cluster is managed by cephadm and runs Ceph Tentacle with OSISM 11.</li>
+<li class="">No Ceph upgrade is in progress or paused (<code>ceph orch upgrade status</code>): cephadm restarts
+daemons and rotates keys itself meanwhile.</li>
+<li class="">All OSDs are up and all PGs are <code>active+clean</code> (<code>ceph -s</code>). After a <code>ceph mon set</code>, as in
+<a class="" href="/docs/guides/upgrade-guide/ceph/cephx-keys">Move to the aes256k key type</a>, wait until cephadm
+has reconfigured the daemons, which takes some minutes.</li>
 <li class="">On a cluster migrated from ceph-ansible,
 <a class="" href="/docs/guides/migration-guide/cephadm/#step-8-bring-the-cluster-in-line-with-a-new-deployment">Step 8</a> of the
 migration guide has been done. Without its item 1, cephadm does not write the
@@ -87,9 +104,17 @@ OSD may be restarted, no node rebooted and no Ceph upgrade run.</li>
 <li class="">Section 6: the keys of tenants.</li>
 </ol>
 <p>The size of the window is set by the number of running instances (section 5) and, on
-clusters with many encrypted OSDs, by the lockbox keys: a hundred OSDs take hours. Such
-clusters can rotate the lockbox keys, or all of section 2, in a separate window
-beforehand: these keys never leave Ceph, and each run is complete on its own.</p>
+clusters with many encrypted OSDs, by the lockbox keys: a hundred OSDs take hours. To
+estimate the migrations, live-migrate one typical instance beforehand, and multiply the time
+it takes by the number of running instances:</p>
+<div class="language-console codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-console codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">openstack --os-cloud admin server list --all-projects --status ACTIVE -f value -c ID | wc -l</span><br></div></code></pre></div></div>
+<p>The time depends on the memory of an instance and how busy it is, more than on the cluster. At
+ten minutes each, 100 instances take about 17 hours one after the other. By default, Nova runs
+one outgoing live migration per compute node at a time. If the estimate comes near three days,
+tickets expire before the last instance has moved.</p>
+<p>To shorten that window, do the rest beforehand. The lockbox keys, or all of section 2, can
+have a separate window: these keys never leave Ceph, and each run is complete on its own. So
+is each group of section 4.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="1-delete-the-keys-of-services-you-do-not-run">1. Delete the keys of services you do not run<a href="#1-delete-the-keys-of-services-you-do-not-run" class="hash-link" aria-label="Direct link to 1. Delete the keys of services you do not run" title="Direct link to 1. Delete the keys of services you do not run" translate="no">​</a></h2>
 <p><code>osism apply cephadm-pools</code> creates a key for every OpenStack service OSISM knows,
 whether the deployment runs it or not. A cluster without Manila, for example, has a
@@ -175,9 +200,23 @@ it.</p>
 <p>Check with <code>osism validate ceph-keys</code>.</p>
 </li>
 </ol>
-<p>Glance and cinder-backup may connect to Ceph only when they are used. If the check still
-reports the new key of <code>client.glance</code> as pending after <code>osism apply glance</code>, upload or
-download an image; for <code>client.cinder-backup</code>, create a backup. Then check again.</p>
+<p>The services log in to Ceph when their containers start, and the apply restarts each
+container whose keyring changed. If the check still reports the new key as pending after the
+apply, the service runs with the old keyring. That keeps working, so images and backups
+succeed and nothing commits the new key. Kolla copies the keyring into a container only when
+the container starts, so compare the files and the start time, on a node that runs the
+service:</p>
+<div class="language-console codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-console codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">sudo sha256sum /etc/kolla/cinder-backup/ceph/ceph.client.cinder-backup.keyring</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">sudo stat -c &#x27;%y&#x27; /etc/kolla/cinder-backup/ceph/ceph.client.cinder-backup.keyring</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">sudo docker inspect -f &#x27;{{ .State.StartedAt }}&#x27; cinder_backup</span><br></div></code></pre></div></div>
+<ul>
+<li class="">The checksum differs from that of the file in <code>/opt/configuration</code> on the manager (see the
+table): the new keyring did not reach the node. Check that it is committed in your
+configuration repository, run <code>osism apply configuration</code>, then apply the service again.</li>
+<li class="">The checksum is the same, but the container started before the file changed: restart it, here
+with <code>sudo docker restart cinder_backup</code>. The restart commits the key within a minute; check
+again.</li>
+</ul>
+<p><code>osism apply -a upgrade &lt;service&gt;</code> is not needed for this. It restarts every container of the
+service and also runs its database migrations, and it hides which of the two was the cause.</p>
 <p><code>client.admin</code> is what <code>ceph</code> on the manager uses. Its old key keeps working until the
 commit. <code>osism apply cephclient</code> only installs the new keyring on the manager; the first
 <code>ceph</code> command there after it commits the key, and <code>osism validate ceph-keys</code> is such a

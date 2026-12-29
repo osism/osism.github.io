@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Ceph | OSISM – Sovereign Cloud Platform</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://osism.tech/img/docusaurus-social-card.jpg"><meta data-rh="true" name="twitter:image" content="https://osism.tech/img/docusaurus-social-card.jpg"><meta data-rh="true" property="og:url" content="https://osism.tech/docs/guides/upgrade-guide/ceph/"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Ceph | OSISM – Sovereign Cloud Platform"><meta data-rh="true" name="description" content="How Ceph is upgraded depends on what manages it: ceph-ansible or cephadm. `ceph orch"><meta data-rh="true" property="og:description" content="How Ceph is upgraded depends on what manages it: ceph-ansible or cephadm. `ceph orch"><link data-rh="true" rel="icon" href="/img/favicon.png"><link data-rh="true" rel="canonical" href="https://osism.tech/docs/guides/upgrade-guide/ceph/"><link data-rh="true" rel="alternate" href="https://osism.tech/docs/guides/upgrade-guide/ceph/" hreflang="en"><link data-rh="true" rel="alternate" href="https://osism.tech/docs/guides/upgrade-guide/ceph/" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Guides","item":"https://osism.tech/docs/guides/"},{"@type":"ListItem","position":2,"name":"Upgrade Guide","item":"https://osism.tech/docs/guides/upgrade-guide/"},{"@type":"ListItem","position":3,"name":"Ceph","item":"https://osism.tech/docs/guides/upgrade-guide/ceph/"}]}</script><link rel="stylesheet" href="/assets/css/styles.5a2c7df3.css">
-<script src="/assets/js/runtime~main.4056e88a.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.092b2e97.js" defer="defer"></script>
 <script src="/assets/js/main.c66bf6d4.js" defer="defer"></script>
 </head>
 <body>
@@ -60,13 +60,16 @@ manager node:</p>
 version for each Ceph release it supports:</p>
 <div class="language-console codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-console codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">docker exec osism-ansible grep -A5 &#x27;^ceph_image_versions:&#x27; /ansible/group_vars/all/versions.yml</span><br></div></code></pre></div></div>
 <p>The image is <code>ceph-daemon</code> with the <code>tentacle</code> version, from the registry the cluster
-already uses, for example <code>registry.osism.tech/osism/ceph-daemon:20.2.5-r2</code>.
+already uses, for example <code>registry.osism.tech/osism/ceph-daemon:20.2.5-r5</code>.
 <code>ceph config dump | grep container_image</code> shows the registry; it may show the current
 image by digest (<code>…/ceph-daemon@sha256:…</code>), so take only the registry and path from
 it.</p>
-<div class="language-console codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-console codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">CEPH_IMAGE=registry.osism.tech/osism/ceph-daemon:20.2.5-r2</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">ceph orch upgrade check --image ${CEPH_IMAGE}</span><br></div></code></pre></div></div>
+<div class="language-console codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-console codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">CEPH_IMAGE=registry.osism.tech/osism/ceph-daemon:20.2.5-r5</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">ceph orch upgrade check --image ${CEPH_IMAGE}</span><br></div></code></pre></div></div>
 <p>The check lists every daemon under <code>needs_update</code> and shows the target version
 (<code>ceph version 20.2.5 … tentacle (stable)</code> for the example image).</p>
+<p>Use <code>20.2.5-r5</code> or later. Earlier Tentacle images rotate the keys of the OSD and MDS
+daemons in a separate pass after the upgrade. It takes about two minutes per OSD, can
+stop OSDs on two hosts at once, and the upgrade can end before every key is rotated.</p>
 </li>
 <li class="">
 <p>Start the upgrade, in the same shell as step 2 (the command uses <code>CEPH_IMAGE</code>), and
@@ -75,22 +78,20 @@ follow it:</p>
 <p>The upgrade is done when <code>ceph orch upgrade status</code> no longer reports it in progress. A
 Tentacle manager prints &quot;There are no upgrades in progress currently.&quot;; a Reef or Squid
 manager prints the status as JSON, with <code>&quot;in_progress&quot;: false</code>. On an upgrade from
-Reef, the managers already run Tentacle by then. On a test cluster with 27 daemons the
-upgrade took about 35 minutes. While it runs:</p>
+Reef, the managers already run Tentacle by then. On a test cluster with 27 daemons, nine of
+them OSDs, the upgrade took about 14 minutes. While it runs:</p>
 <ul>
 <li class="">cephadm mutes the <code>AUTH_INSECURE_*</code> health checks.</li>
-<li class="">cephadm upgrades the OSDs of one host together. PGs peer, and a few can be inactive
-for up to a minute (&quot;Reduced data availability&quot;).</li>
+<li class="">cephadm rotates the cephx keys of the monitor, manager, OSD and MDS daemons. The
+monitors and managers get theirs after the last monitor is upgraded; the active
+manager hands over to a standby for it.</li>
+<li class="">cephadm upgrades the OSDs of one host together and gives each its new key in the same
+step, so each OSD restarts once. PGs peer, and some can be inactive for up to a
+minute (&quot;Reduced data availability&quot;).</li>
 <li class=""><code>all OSDs are running tentacle or later but require_osd_release &lt; tentacle</code> shows
 for a moment, until cephadm sets the new release.</li>
-<li class="">After the last daemon has the new version, cephadm rotates the cephx keys of the
-monitor, manager, OSD and MDS daemons and redeploys them. The progress counter
-runs down again during this phase (for example from 27/27 to 19/27), and
-<code>ceph orch upgrade status</code> keeps saying &quot;upgrading rgw daemons&quot; throughout.</li>
-<li class="">The OSDs restart again for their new keys, two at a time: each time <code>ceph -s</code>
-shows 2 OSDs down and one or two PGs inactive for a few seconds.</li>
-<li class="">Each time cephadm upgrades or redeploys the MDS daemons, the cluster log shows
-<code>MDS_ALL_DOWN</code> as an error that clears within a fraction of a second.</li>
+<li class="">While cephadm upgrades the MDS daemons, the cluster log shows <code>MDS_ALL_DOWN</code> as an error
+that clears within a fraction of a second.</li>
 <li class="">When the upgrade finishes, cephadm sets the new service ticket type and lifts its
 mutes. If the monitors have not applied the change by then, the cluster reports
 <code>HEALTH_ERR</code> for <code>AUTH_INSECURE_SERVICE_TICKETS</code> for a few seconds; it clears on its
@@ -113,6 +114,14 @@ keys of the old key type (<code>AUTH_INSECURE_CLIENT_KEY_TYPE</code>) and from t
 still allowing that type (<code>AUTH_INSECURE_KEYS_ALLOWED</code>, <code>AUTH_INSECURE_KEYS_CREATABLE</code>,
 <code>AUTH_INSECURE_ROTATING_SERVICE_KEY_TYPE</code>). The cluster works with these warnings;
 step 7 clears them.</p>
+<p><code>AUTH_INSECURE_SERVICE_KEY_TYPE</code> must not be listed. It names daemons that still have a
+key of the old type, which an upgrade with an image before <code>20.2.5-r5</code> can leave behind.
+Upgrade to <code>20.2.5-r5</code> or later, starting with step 2: cephadm gives the OSD and MDS
+daemons it names a new key when it upgrades them. Starting an upgrade to the image the
+daemons already run does not help, because <code>20.2.5-r5</code> rotates these keys only while it
+upgrades the daemon. Do not rotate a daemon key by hand with <code>ceph auth rotate</code>: the
+daemon keeps the old key and cannot log in after its next restart. Step 7 has to wait
+until the check is gone.</p>
 <p>After an upgrade from Reef, remove <code>mon_mds_skip_sanity</code>. cephadm on Reef sets it on
 the monitors when an upgrade starts and removes it when the upgrade is done; from
 Squid on, cephadm does neither. The upgrade starts under a Reef manager and ends
